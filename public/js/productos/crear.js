@@ -1,4 +1,14 @@
 let componentesCombo = [];
+let archivosGaleriaSeleccionados = [];
+
+function combinarArchivosGaleria(seleccionados, nuevos, limite) {
+  const combinados = seleccionados.concat(Array.from(nuevos || []));
+  return combinados.length <= limite ? combinados : null;
+}
+
+function quitarArchivoGaleria(seleccionados, indice) {
+  return seleccionados.filter((_, posicion) => posicion !== indice);
+}
 
 function actualizarComponentesCombo() {
   const tabla = document.getElementById("tablaComponentesCombo");
@@ -82,7 +92,7 @@ function mostrarPrevisualizacionesGaleria(files) {
   const contenedor = $("imagenesAdicionalesPreview");
   if (!contenedor) return;
   limpiarPrevisualizacionesGaleria();
-  Array.from(files || []).forEach((file) => {
+  Array.from(files || []).forEach((file, indice) => {
     const item = document.createElement("div");
     item.className = "producto-galeria-item";
     const img = document.createElement("img");
@@ -92,9 +102,62 @@ function mostrarPrevisualizacionesGaleria(files) {
     const nombre = document.createElement("small");
     nombre.className = "d-block text-truncate mt-1";
     nombre.textContent = file.name;
-    item.append(img, nombre);
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.className = "producto-galeria-quitar";
+    quitar.textContent = "×";
+    quitar.title = "Quitar esta foto";
+    quitar.setAttribute("aria-label", "Quitar foto " + file.name);
+    quitar.addEventListener("click", () => {
+      archivosGaleriaSeleccionados = quitarArchivoGaleria(
+        archivosGaleriaSeleccionados,
+        indice,
+      );
+      sincronizarArchivosGaleria();
+    });
+    item.append(quitar, img, nombre);
     contenedor.appendChild(item);
   });
+}
+
+function sincronizarArchivosGaleria() {
+  const input = $("imagenesAdicionales");
+  const transferencia = new DataTransfer();
+  archivosGaleriaSeleccionados.forEach((file) => transferencia.items.add(file));
+  input.files = transferencia.files;
+  mostrarPrevisualizacionesGaleria(archivosGaleriaSeleccionados);
+}
+
+function agregarImagenesGaleria(files) {
+  const contenedor = $("imagenesAdicionalesExistentes");
+  const existentes = contenedor
+    ? Array.from(contenedor.children).filter((item) =>
+        !item.querySelector('input[name="imagenes_a_eliminar[]"]:checked'),
+      ).length
+    : 0;
+  const limite = Math.max(0, 6 - existentes);
+  const combinados = combinarArchivosGaleria(
+    archivosGaleriaSeleccionados,
+    files,
+    limite,
+  );
+
+  if (combinados) {
+    archivosGaleriaSeleccionados = combinados;
+  } else {
+    alert(
+      "La galería admite hasta 6 fotos adicionales. Marca una foto existente para quitarla o selecciona menos fotos.",
+    );
+  }
+
+  sincronizarArchivosGaleria();
+}
+
+function limpiarSeleccionGaleria() {
+  archivosGaleriaSeleccionados = [];
+  const input = $("imagenesAdicionales");
+  if (input) input.value = "";
+  limpiarPrevisualizacionesGaleria();
 }
 
 function mostrarImagenesExistentes(imagenes, eliminadas = []) {
@@ -321,8 +384,7 @@ function limpiarFormulario() {
   }
 
   mostrarVistaPrevia(null);
-  $("imagenesAdicionales").value = "";
-  limpiarPrevisualizacionesGaleria();
+  limpiarSeleccionGaleria();
   mostrarImagenesExistentes([]);
   mostrarEspecificaciones([]);
   aplicarTipo(true);
@@ -366,10 +428,7 @@ function cargarFormulario(d) {
   if ($("imagen")) {
     $("imagen").value = "";
   }
-  if ($("imagenesAdicionales")) {
-    $("imagenesAdicionales").value = "";
-  }
-  limpiarPrevisualizacionesGaleria();
+  limpiarSeleccionGaleria();
 
   aplicarTipo(false);
   cargarComponentesCombo(d.idproducto);
@@ -562,7 +621,7 @@ document.addEventListener("DOMContentLoaded", function () {
   $("controlaserie")?.addEventListener("change", actualizarCampoSerie);
   $("tipo")?.addEventListener("change", actualizarCampoSerie);
   $("imagenesAdicionales")?.addEventListener("change", (event) => {
-    mostrarPrevisualizacionesGaleria(event.target.files);
+    agregarImagenesGaleria(event.target.files);
   });
   $("agregarEspecificacion")?.addEventListener("click", () => {
     agregarFilaEspecificacion();

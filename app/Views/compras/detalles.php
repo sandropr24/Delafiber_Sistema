@@ -68,11 +68,10 @@
                             <span class="text-muted small text-uppercase fw-semibold d-block mb-1">Fecha de Registro</span>
                             <span class="text-dark d-flex align-items-center gap-1">
                                 <i class="bi bi-clock-history text-muted"></i>
-                                <?= esc($compra['fecharegistro']) ?>
+                                <?= date('d/m/Y H:i:s', strtotime($compra['fecharegistro'])) ?>
                             </span>
                         </div>
                     </div>
-
                     <div class="mt-4 pt-3 border-top" style="border-color: #e5e7eb !important;">
                         <div class="df-total-panel">
                             <span>Total de la compra</span>

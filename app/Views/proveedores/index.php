@@ -103,7 +103,7 @@
                                             <button type="button"
                                                 class="btn btn-sm btn-light border text-secondary hover-primary shadow-sm rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                                                 style="width: 32px; height: 32px;"
-                                                onclick='editarProveedor(<?= json_encode($prov) ?>)'
+                                                onclick='editarProveedor(<?= json_encode($prov, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) ?>)'
                                                 data-bs-toggle="tooltip"
                                                 title="Editar proveedor">
                                                 <i class="bi bi-pencil-square"></i>
@@ -202,42 +202,8 @@
     </div>
 </div>
 
-<script {csp-script-nonce}>
-    function abrirModalNuevo() {
-        document.getElementById('idproveedor').value = '';
-        document.getElementById('ruc').value = '';
-        document.getElementById('razonsocial').value = '';
-        document.getElementById('nombrecomercial').value = '';
-        document.getElementById('telefono').value = '';
-        document.getElementById('email').value = '';
-        document.getElementById('direccion').value = '';
-
-        document.getElementById('tituloModal').innerHTML = '<i class="bi bi-truck text-primary"></i> Nuevo Proveedor';
-
-        var modalElement = document.getElementById('modalProveedor');
-        var myModal = new bootstrap.Modal(modalElement);
-        myModal.show();
-    }
-
-    function editarProveedor(prov) {
-        document.getElementById('idproveedor').value = prov.idproveedor;
-        document.getElementById('ruc').value = prov.ruc;
-        document.getElementById('razonsocial').value = prov.razonsocial;
-        document.getElementById('nombrecomercial').value = prov.nombrecomercial || '';
-        document.getElementById('telefono').value = prov.telefono || '';
-        document.getElementById('email').value = prov.email || '';
-        document.getElementById('direccion').value = prov.direccion || '';
-
-        document.getElementById('tituloModal').innerHTML = '<i class="bi bi-truck text-primary"></i> Editar Proveedor';
-
-        var modalElement = document.getElementById('modalProveedor');
-        var myModal = new bootstrap.Modal(modalElement);
-        myModal.show();
-    }
-</script>
-
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="<?= base_url('js/directorio/busqueda-en-vivo.js') ?>?v=<?= filemtime(FCPATH . 'js/directorio/busqueda-en-vivo.js') ?>"></script>
+<script src="<?= base_url('js/proveedores/index.js') ?>?v=<?= filemtime(FCPATH . 'js/proveedores/index.js') ?>" {csp-script-nonce}></script>
 <?= $this->endSection() ?>

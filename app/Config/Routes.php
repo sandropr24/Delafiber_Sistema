@@ -95,7 +95,9 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('/', 'ProveedorController::index');
         $routes->post('guardar', 'ProveedorController::guardar');
         $routes->post('eliminar/(:num)', 'ProveedorController::eliminar/$1');
+        $routes->get('consultar-ruc/(:num)', 'ProveedorController::consultarRuc/$1');
     });
+
 
     $routes->group('cotizaciones', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {
         $routes->get('/', 'CotizacionController::index');

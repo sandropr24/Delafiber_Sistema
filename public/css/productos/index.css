@@ -151,11 +151,31 @@
 }
 
 .producto-galeria-item {
+  position: relative;
   min-width: 0;
   padding: .5rem;
   border: 1px solid #e1e6ed;
   border-radius: 9px;
   background: #fff;
+}
+
+.producto-galeria-quitar {
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  z-index: 1;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #b4233f;
+  border-radius: 50%;
+  background: #fff;
+  color: #b4233f;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .producto-galeria-item img {
