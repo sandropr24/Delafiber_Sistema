@@ -117,7 +117,7 @@ class CatalogoController extends BaseController
                 return $volver->withInput()->with('error', 'No puedes asignar una categoría a un padre inactivo.');
             }
 
-            if ($idCategoria && $categoriaModel->where('idcategoriapadre', $idCategoria)->countAllResults() > 0) {
+            if ($idCategoria > 0 && $categoriaModel->where('idcategoriapadre', $idCategoria)->countAllResults() > 0) {
                 return $volver->withInput()->with('error', 'Esta categoría tiene subcategorías, no puede convertirse en subcategoría.');
             }
         }
@@ -138,20 +138,21 @@ class CatalogoController extends BaseController
 
         $datos = [
             'categoria'        => $nombre,
-            'idcategoriapadre' => $idPadre
+            'idcategoriapadre' => $idPadre,
         ];
 
-        if ($idCategoria) {
-            $datos['idcategoria'] = $idCategoria;
+        if ($idCategoria > 0) {
+            $ok = $categoriaModel->update($idCategoria, $datos);
         } else {
             $datos['estado'] = 1;
+            $ok = $categoriaModel->insert($datos) !== false;
         }
 
-        if (!$categoriaModel->save($datos)) {
+        if (!$ok) {
             return $volver->withInput()->with('error', implode(' ', $categoriaModel->errors()));
         }
 
-        return $volver->with('success', $idCategoria
+        return $volver->with('success', $idCategoria > 0
             ? 'Categoría actualizada con éxito.'
             : 'Categoría registrada con éxito.');
     }
@@ -167,7 +168,7 @@ class CatalogoController extends BaseController
         }
 
         $regla = 'required|min_length[2]|max_length[50]|is_unique[marcas.marca'
-            . ($idMarca ? ',idmarca,' . $idMarca : '') . ']';
+            . ($idMarca > 0 ? ',idmarca,' . $idMarca : '') . ']';
 
         $mensajes = [
             'marca' => [
@@ -183,15 +184,15 @@ class CatalogoController extends BaseController
             'marca' => trim((string) $this->request->getPost('marca'))
         ];
 
-        if ($idMarca) {
-            $datos['idmarca'] = $idMarca;
-        }
+        $ok = $idMarca > 0
+            ? $marcaModel->update($idMarca, $datos)
+            : $marcaModel->insert($datos) !== false;
 
-        if (!$marcaModel->save($datos)) {
+        if (!$ok) {
             return $volver->withInput()->with('error', implode(' ', $marcaModel->errors()));
         }
 
-        return $volver->with('success', $idMarca
+        return $volver->with('success', $idMarca > 0
             ? 'Marca actualizada con éxito.'
             : 'Marca registrada con éxito.');
     }
@@ -200,15 +201,16 @@ class CatalogoController extends BaseController
     {
         $categoriaModel = model(CategoriaModel::class);
         $volver         = redirect()->to(base_url('admin/catalogos'));
+        $idCategoria    = (int) $id;
 
-        if (empty($id) || !$categoria = $categoriaModel->find($id)) {
+        if ($idCategoria <= 0 || !($categoria = $categoriaModel->find($idCategoria))) {
             return $volver->with('error', 'La categoría no existe.');
         }
 
-        $nuevoEstado = ((int) ($categoria['estado'] ?? 1) === 1) ? 0 : 1;
+        $nuevoEstado = ((int) $categoria['estado'] === 1) ? 0 : 1;
 
         if ($nuevoEstado === 0) {
-            $enUso = $categoriaModel->contarProductosActivos((int) $id);
+            $enUso = $categoriaModel->contarProductosActivos($idCategoria);
 
             if ($enUso > 0) {
                 return $volver->with('error', "No se puede desactivar: tiene {$enUso} producto(s) activo(s) en ella o en sus subcategorías.");
@@ -227,12 +229,12 @@ class CatalogoController extends BaseController
         $db->transBegin();
 
         try {
-            if (!$db->table('categorias')->where('idcategoria', $id)->update(['estado' => $nuevoEstado])) {
+            if (!$db->table('categorias')->where('idcategoria', $idCategoria)->update(['estado' => $nuevoEstado])) {
                 throw new \RuntimeException('No se pudo actualizar la categoría.');
             }
 
             if ($nuevoEstado === 0 && empty($categoria['idcategoriapadre'])) {
-                if (!$db->table('categorias')->where('idcategoriapadre', $id)->update(['estado' => 0])) {
+                if (!$db->table('categorias')->where('idcategoriapadre', $idCategoria)->update(['estado' => 0])) {
                     throw new \RuntimeException('No se pudieron desactivar las subcategorías.');
                 }
             }
@@ -254,8 +256,9 @@ class CatalogoController extends BaseController
     {
         $marcaModel = model(MarcaModel::class);
         $volver     = redirect()->to(base_url('admin/catalogos'));
+        $idMarca    = (int) $id;
 
-        if (empty($id) || !$marca = $marcaModel->find($id)) {
+        if ($idMarca <= 0 || !($marca = $marcaModel->find($idMarca))) {
             return $volver->with('error', 'La marca no existe.');
         }
 
@@ -263,7 +266,7 @@ class CatalogoController extends BaseController
 
         if ($nuevoEstado === 0) {
             $totalProductos = db_connect()->table('productos')
-                ->where('idmarca', (int) $id)
+                ->where('idmarca', $idMarca)
                 ->countAllResults();
 
             if ($totalProductos > 0) {
@@ -274,7 +277,7 @@ class CatalogoController extends BaseController
             }
         }
 
-        if (!$marcaModel->update($id, ['estado' => $nuevoEstado])) {
+        if (!$marcaModel->update($idMarca, ['estado' => $nuevoEstado])) {
             return $volver->with('error', 'No se pudo actualizar el estado de la marca.');
         }
 

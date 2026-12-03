@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('styles') ?>
-<link rel="stylesheet" href="<?= base_url('css/productos/index.css') ?>">
+<link rel="stylesheet" href="<?= base_url('css/productos/index.css') ?>?v=<?= filemtime(FCPATH . 'css/productos/index.css') ?>">
 <?= $this->endSection() ?>
 
 <?= $this->section('contenido') ?>
@@ -97,6 +97,7 @@
             <form action="<?= base_url('admin/productos/guardar') ?>" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
                 <input type="hidden" name="idproducto" id="idproducto">
+                <input type="hidden" name="especificaciones_presentes" value="1">
 
                 <div class="modal-header py-3 px-4 producto-modal-header">
                     <h5 class="modal-title fw-bold" id="modalTitulo">Nuevo Producto</h5>
@@ -163,7 +164,19 @@
 
                         <div class="col-12 col-md-4" data-oculto-en="SERVICIO,COMBO">
                             <label for="codigobarras" class="form-label small fw-semibold">Código</label>
-                            <input type="text" class="form-control" id="codigobarras" name="codigobarras" maxlength="13">
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="codigobarras" name="codigobarras" maxlength="13">
+                                <button type="button" class="btn btn-outline-primary" id="btnEscanearCodigoProducto" aria-label="Escanear código de barras">
+                                    <i class="bi bi-camera" aria-hidden="true"></i> Escanear
+                                </button>
+                            </div>
+                            <div class="border rounded-3 p-2 mt-2 d-none" id="panelEscanerCodigoProducto">
+                                <div id="lectorCodigoProducto" style="width:100%;min-height:220px"></div>
+                                <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+                                    <p class="small text-muted mb-0" id="estadoEscanerCodigoProducto" role="status" aria-live="polite"></p>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCerrarEscanerCodigoProducto">Cerrar</button>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-12 producto-section-heading"><span class="producto-step">02</span>
@@ -215,11 +228,11 @@
                         <div class="col-12 producto-section-heading"><span class="producto-step">03</span>
                             <div>
                                 <div class="producto-section-title">Imagen del artículo</div>
-                                <div class="producto-section-subtitle">Opcional: ayuda a reconocerlo durante una venta</div>
+                                <div class="producto-section-subtitle">Foto principal y galería opcional para la tienda</div>
                             </div>
                         </div>
                         <div class="col-12 col-md-8">
-                            <label for="imagen" class="form-label small fw-semibold">Imagen (opcional)</label>
+                            <label for="imagen" class="form-label small fw-semibold">Imagen principal (opcional)</label>
                             <input type="file" class="form-control" id="imagen" name="imagen" accept="image/png, image/jpeg, image/webp" onchange="previsualizarImagen(event)">
                             <small class="text-muted" style="font-size: 0.75rem;">JPG, PNG o WEBP. Máximo 2MB.</small>
                         </div>
@@ -230,6 +243,28 @@
                                 <img id="previewImg" src="" alt="Previsualización" class="w-100 h-100 object-fit-cover" style="display: none;">
                                 <i id="previewIcon" class="bi bi-image fs-3 text-secondary"></i>
                             </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="imagenesAdicionales" class="form-label small fw-semibold">Fotos adicionales</label>
+                            <input type="file" class="form-control" id="imagenesAdicionales" name="imagenes[]" accept="image/png, image/jpeg, image/webp" multiple>
+                            <div class="form-text">Hasta 6 fotos adicionales; JPG, PNG o WEBP, máximo 2MB cada una.</div>
+                            <div id="imagenesAdicionalesExistentes" class="producto-galeria-admin mt-2" aria-live="polite"></div>
+                            <div id="imagenesAdicionalesPreview" class="producto-galeria-admin mt-2"></div>
+                        </div>
+
+                        <div class="col-12 producto-section-heading"><span class="producto-step">04</span>
+                            <div>
+                                <div class="producto-section-title">Especificaciones</div>
+                                <div class="producto-section-subtitle">Añade solo características verificadas; se mostrarán en el detalle público</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div id="listaEspecificaciones" class="producto-especificaciones-admin"></div>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="agregarEspecificacion">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Añadir característica
+                            </button>
+                            <div class="form-text">Hasta 20 características; cada nombre admite 80 caracteres y cada valor 500.</div>
                         </div>
 
                         <div class="col-12 d-none" id="panelComponentesCombo">
@@ -295,10 +330,11 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>
+<script {csp-script-nonce}>
     const BASE_URL = "<?= base_url() ?>";
     const COMPONENTES_POR_COMBO = <?= json_encode($componentesPorCombo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const FORM_PREVIO = <?= json_encode(session()->getFlashdata('form') ?: null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="<?= base_url('js/productos/crear.js') ?>"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= base_url('js/productos/crear.js') ?>?v=<?= filemtime(FCPATH . 'js/productos/crear.js') ?>"></script>
 <?= $this->endSection() ?>

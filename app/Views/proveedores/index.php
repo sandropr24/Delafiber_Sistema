@@ -24,12 +24,31 @@
                 Lista de Proveedores Registrados
             </h6>
             <span class="badge bg-white text-dark border fw-normal px-2 py-1">
-                Total: <?= !empty($proveedores) ? count($proveedores) : 0 ?> registros
+                Total: <span id="contadorProveedores" data-contador-busqueda data-singular="registro" data-plural="registros"><?= count($proveedores) ?> <?= count($proveedores) === 1 ? 'registro' : 'registros' ?></span>
             </span>
+        </div>
+        <div class="card-body p-3 border-bottom">
+            <form action="<?= base_url('admin/proveedores') ?>" method="get" role="search" class="row g-2 align-items-center" data-busqueda-en-vivo data-tabla="#tablaProveedores" data-contador="#contadorProveedores">
+                <div class="col-12 col-md">
+                    <label class="visually-hidden" for="buscarProveedor">Buscar proveedores</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search" aria-hidden="true"></i></span>
+                        <input type="search" class="form-control border-start-0" id="buscarProveedor" name="q" value="<?= esc($busqueda, 'attr') ?>" maxlength="100" placeholder="Buscar por razón social, RUC, nombre comercial, teléfono o correo">
+                    </div>
+                </div>
+                <div class="col-12 col-md-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search me-1" aria-hidden="true"></i> Buscar
+                    </button>
+                    <?php if ($busqueda !== ''): ?>
+                        <a href="<?= base_url('admin/proveedores') ?>" class="btn btn-outline-secondary">Limpiar</a>
+                    <?php endif; ?>
+                </div>
+            </form>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" id="datatablesSimple" width="100%" cellspacing="0">
+                <table class="table table-hover align-middle mb-0" id="tablaProveedores" width="100%" cellspacing="0">
                     <thead class="bg-light text-uppercase fs-7 text-secondary border-bottom" style="border-color: #e5e7eb !important;">
                         <tr>
                             <th class="ps-4 py-3" style="width: 60px;">#</th>
@@ -44,7 +63,7 @@
                     <tbody>
                         <?php if (!empty($proveedores) && is_array($proveedores)): ?>
                             <?php foreach ($proveedores as $key => $prov): ?>
-                                <tr>
+                                <tr data-fila-busqueda>
                                     <td class="ps-4 text-muted fw-semibold"><?= $key + 1 ?></td>
                                     <td>
                                         <span class="badge bg-light text-dark border px-2 py-1 font-monospace fw-bold">
@@ -101,17 +120,26 @@
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="7" class="text-center text-muted py-5">
-                                    <div class="py-3">
-                                        <i class="bi bi-truck fs-1 text-secondary opacity-50 d-block mb-2"></i>
-                                        <p class="mb-0 fw-medium">No hay proveedores registrados en el sistema.</p>
-                                        <small class="text-muted">Los proveedores que agregues aparecerán en este listado.</small>
-                                    </div>
-                                </td>
-                            </tr>
                         <?php endif; ?>
+                        <tr data-fila-vacia <?= !empty($proveedores) ? 'class="d-none"' : '' ?>>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <div class="py-3">
+                                    <i class="bi bi-truck fs-1 text-secondary opacity-50 d-block mb-2"></i>
+                                    <p class="mb-0 fw-medium" data-mensaje-vacio data-mensaje-inicial="<?= empty($proveedores) && $busqueda === '' ? 'No hay proveedores registrados en el sistema.' : '' ?>">
+                                        <?php if (empty($proveedores)): ?>
+                                            <?php if ($busqueda !== ''): ?>
+                                                No se encontraron proveedores para “<?= esc($busqueda) ?>”.
+                                            <?php else: ?>
+                                                No hay proveedores registrados en el sistema.
+                                            <?php endif; ?>
+                                        <?php endif; ?>
+                                    </p>
+                                    <?php if (empty($proveedores) && $busqueda === ''): ?>
+                                        <small class="text-muted">Los proveedores que agregues aparecerán en este listado.</small>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
@@ -174,7 +202,7 @@
     </div>
 </div>
 
-<script>
+<script {csp-script-nonce}>
     function abrirModalNuevo() {
         document.getElementById('idproveedor').value = '';
         document.getElementById('ruc').value = '';
@@ -208,4 +236,8 @@
     }
 </script>
 
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script src="<?= base_url('js/directorio/busqueda-en-vivo.js') ?>?v=<?= filemtime(FCPATH . 'js/directorio/busqueda-en-vivo.js') ?>"></script>
 <?= $this->endSection() ?>

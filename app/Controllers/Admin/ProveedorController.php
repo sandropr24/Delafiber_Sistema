@@ -16,9 +16,25 @@ class ProveedorController extends BaseController
 
     public function index()
     {
+        $busqueda = $this->request->getGet('q');
+        $busqueda = is_string($busqueda) ? mb_substr(trim($busqueda), 0, 100) : '';
+        $consulta = $this->proveedorModel->builder();
+
+        if ($busqueda !== '') {
+            $consulta->groupStart()
+                ->like('ruc', $busqueda)
+                ->orLike('razonsocial', $busqueda)
+                ->orLike('nombrecomercial', $busqueda)
+                ->orLike('telefono', $busqueda)
+                ->orLike('email', $busqueda)
+                ->orLike('direccion', $busqueda)
+                ->groupEnd();
+        }
+
         $data = [
             'titulo'      => 'Gestión de Proveedores',
-            'proveedores' => $this->proveedorModel->findAll()
+            'proveedores' => $consulta->get()->getResultArray(),
+            'busqueda'    => $busqueda,
         ];
 
         return view('proveedores/index', $data);

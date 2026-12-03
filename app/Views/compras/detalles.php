@@ -1,6 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('contenido') ?>
+<?php /*** @var string $titulo*/ ?>
 
 <div class="container-fluid df-page">
     <?= view('partials/ruta', ['uiSection' => 'Compras', 'uiCurrent' => 'Detalle de compra', 'uiSectionUrl' => 'admin/compras']) ?>

@@ -5,34 +5,57 @@
         $esPadre = ($cat['nivel'] === 0);
         $tieneHijos = (!empty($cat['total_hijos']) && (int)$cat['total_hijos'] > 0);
         ?>
-        <tr class="<?= $activa ? '' : 'text-muted' ?> <?= $esPadre ? 'fila-padre' : 'fila-hija hijo-de-' . $cat['idcategoriapadre'] . ' d-none bg-light-subtle' ?>"
-            <?= $esPadre ? 'data-id="' . $cat['idcategoria'] . '"' : '' ?>>
+        <tr class="<?= $activa ? '' : 'text-muted' ?> <?= $esPadre ? 'fila-padre' : 'fila-hija hijo-de-' . $cat['idcategoriapadre'] . ' d-none' ?>"
+            <?= $esPadre ? 'data-id="' . $cat['idcategoria'] . '" data-nombre="' . esc($cat['categoria'], 'attr') . '"' : '' ?>>
 
             <td class="ps-4 fw-bold text-muted"><?= $esPadre ? (int) $cat['idcategoria'] : '' ?></td>
             <td>
-                <span class="<?= $esPadre ? 'fw-bold' : 'fw-semibold text-secondary' ?>"
-                    style="padding-left: <?= $cat['nivel'] * 1.5 ?>rem">
+                <div class="catalogo-categoria-nombre <?= $esPadre ? 'catalogo-categoria-principal' : 'catalogo-categoria-hija' ?>">
                     <?php if ($esPadre): ?>
                         <?php if ($tieneHijos): ?>
-                            <button type="button" class="btn-toggle-hijos btn btn-sm btn-link p-0 me-1 text-primary" aria-expanded="false" aria-label="Mostrar subcategorías" title="Mostrar u ocultar subcategorías">▸</button>
+                            <button type="button" class="btn-toggle-hijos" aria-expanded="false" aria-label="Mostrar subcategorías de <?= esc($cat['categoria'], 'attr') ?>" title="Mostrar u ocultar subcategorías">
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </button>
                         <?php else: ?>
-                            <span class="me-1 text-muted" style="display: inline-block; width: 15px;">•</span>
+                            <span class="catalogo-expansor-placeholder" aria-hidden="true"></span>
                         <?php endif; ?>
                     <?php else: ?>
-                        <span class="text-muted me-1">└─</span>
+                        <i class="bi bi-arrow-return-right catalogo-conector-hijo" aria-hidden="true"></i>
                     <?php endif; ?>
-                    <?= esc($cat['categoria']) ?>
-                </span>
+                    <span class="<?= $esPadre ? 'fw-bold text-dark' : 'fw-semibold text-secondary' ?>"><?= esc($cat['categoria']) ?></span>
+                    <span class="badge <?= $esPadre ? 'catalogo-etiqueta-principal' : 'catalogo-etiqueta-hija' ?>">
+                        <?= $esPadre ? 'Principal' : 'Subcategoría' ?>
+                    </span>
+                    <?php if ($esPadre && $tieneHijos): ?>
+                        <span class="catalogo-resumen-hijos">
+                            <?= (int) $cat['total_hijos'] ?> <?= (int) $cat['total_hijos'] === 1 ? 'subcategoría' : 'subcategorías' ?>
+                        </span>
+                    <?php endif; ?>
+                </div>
             </td>
             <td>
                 <?php if (!$esPadre && !empty($cat['categoriapadre'])): ?>
-                    <span class="badge bg-light text-muted border px-2 py-1" style="font-size: 0.75rem;"><?= esc($cat['categoriapadre']) ?></span>
+                    <span class="catalogo-categoria-padre">
+                        <i class="bi bi-folder2" aria-hidden="true"></i>
+                        <?= esc($cat['categoriapadre']) ?>
+                    </span>
                 <?php endif; ?>
             </td>
             <td class="text-center">
-                <span class="badge bg-light text-dark border"><?= (int) $cat['total_productos'] ?></span>
-                <?php if (!empty($cat['productos_hijos'])): ?>
-                    <div class="text-muted" style="font-size: .7rem;">+<?= (int) $cat['productos_hijos'] ?> en subs</div>
+                <?php if ($esPadre): ?>
+                    <div class="catalogo-conteo-productos">
+                        <?php $totalProductos = (int) $cat['total_productos']; ?>
+                        <span class="badge bg-light text-dark border">
+                            <?= $totalProductos ?> <?= $totalProductos === 1 ? 'producto directo' : 'productos directos' ?>
+                        </span>
+                        <?php if ((int) ($cat['productos_hijos'] ?? 0) > 0): ?>
+                            <small><?= (int) $cat['productos_hijos'] ?> <?= (int) $cat['productos_hijos'] === 1 ? 'producto' : 'productos' ?> en subcategorías</small>
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <span class="badge bg-light text-dark border">
+                        <?= (int) $cat['total_productos'] ?> <?= (int) $cat['total_productos'] === 1 ? 'producto' : 'productos' ?>
+                    </span>
                 <?php endif; ?>
             </td>
             <td class="text-center">

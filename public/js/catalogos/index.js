@@ -359,13 +359,23 @@ document.addEventListener("click", function (event) {
   const idPadre = filaPadre.dataset.id;
   const filasHijas = document.querySelectorAll(`.fila-hija.hijo-de-${idPadre}`);
   const expandir = boton.getAttribute("aria-expanded") !== "true";
+  const nombrePadre = filaPadre.dataset.nombre || "categoría";
 
   filasHijas.forEach(function (fila) {
     fila.classList.toggle("d-none", !expandir);
   });
 
-  boton.textContent = expandir ? "▾" : "▸";
+  const icono = boton.querySelector("i");
+  if (icono) {
+    icono.classList.toggle("bi-chevron-down", expandir);
+    icono.classList.toggle("bi-chevron-right", !expandir);
+  }
+
   boton.setAttribute("aria-expanded", String(expandir));
+  boton.setAttribute(
+    "aria-label",
+    `${expandir ? "Ocultar" : "Mostrar"} subcategorías de ${nombrePadre}`,
+  );
 });
 
 function configurarFiltrosCatalogo(sufijo, tipo, recargar) {

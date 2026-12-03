@@ -69,6 +69,118 @@ function mostrarVistaPrevia(src) {
   }
 }
 
+function limpiarPrevisualizacionesGaleria() {
+  const contenedor = $("imagenesAdicionalesPreview");
+  if (!contenedor) return;
+  contenedor.querySelectorAll("img[data-object-url]").forEach((img) => {
+    URL.revokeObjectURL(img.src);
+  });
+  contenedor.replaceChildren();
+}
+
+function mostrarPrevisualizacionesGaleria(files) {
+  const contenedor = $("imagenesAdicionalesPreview");
+  if (!contenedor) return;
+  limpiarPrevisualizacionesGaleria();
+  Array.from(files || []).forEach((file) => {
+    const item = document.createElement("div");
+    item.className = "producto-galeria-item";
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(file);
+    img.dataset.objectUrl = "true";
+    img.alt = "Vista previa: " + file.name;
+    const nombre = document.createElement("small");
+    nombre.className = "d-block text-truncate mt-1";
+    nombre.textContent = file.name;
+    item.append(img, nombre);
+    contenedor.appendChild(item);
+  });
+}
+
+function mostrarImagenesExistentes(imagenes, eliminadas = []) {
+  const contenedor = $("imagenesAdicionalesExistentes");
+  if (!contenedor) return;
+  contenedor.replaceChildren();
+  const idsEliminados = new Set((Array.isArray(eliminadas) ? eliminadas : [eliminadas]).map(String));
+  (Array.isArray(imagenes) ? imagenes : []).forEach((imagen) => {
+    if (!imagen || !imagen.idproducto_imagen || !imagen.imagen) return;
+    const item = document.createElement("div");
+    item.className = "producto-galeria-item";
+    const img = document.createElement("img");
+    img.src = BASE_URL.replace(/\/?$/, "/") + "uploads/productos/" + encodeURIComponent(imagen.imagen);
+    img.alt = "Foto adicional del producto";
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "imagenes_a_eliminar[]";
+    checkbox.value = String(imagen.idproducto_imagen);
+    checkbox.checked = idsEliminados.has(checkbox.value);
+    const texto = document.createElement("span");
+    texto.textContent = "Quitar esta foto";
+    label.append(checkbox, texto);
+    item.append(img, label);
+    contenedor.appendChild(item);
+  });
+}
+
+function agregarFilaEspecificacion(nombre = "", valor = "") {
+  const lista = $("listaEspecificaciones");
+  if (!lista || lista.children.length >= 20) return;
+  const fila = document.createElement("div");
+  fila.className = "producto-especificacion-row";
+
+  const campoNombre = document.createElement("input");
+  campoNombre.type = "text";
+  campoNombre.name = "especificacion_nombre[]";
+  campoNombre.className = "form-control";
+  campoNombre.maxLength = 80;
+  campoNombre.placeholder = "Característica";
+  campoNombre.value = nombre;
+  campoNombre.setAttribute("aria-label", "Nombre de la característica");
+
+  const campoValor = document.createElement("input");
+  campoValor.type = "text";
+  campoValor.name = "especificacion_valor[]";
+  campoValor.className = "form-control";
+  campoValor.maxLength = 500;
+  campoValor.placeholder = "Valor (por ejemplo, doble banda 2.4 y 5 GHz)";
+  campoValor.value = valor;
+  campoValor.setAttribute("aria-label", "Valor de la característica");
+
+  const quitar = document.createElement("button");
+  quitar.type = "button";
+  quitar.className = "btn btn-outline-danger";
+  quitar.textContent = "Quitar";
+  quitar.setAttribute("aria-label", "Quitar característica");
+  quitar.addEventListener("click", () => {
+    fila.remove();
+    actualizarBotonEspecificacion();
+  });
+
+  fila.append(campoNombre, campoValor, quitar);
+  lista.appendChild(fila);
+  actualizarBotonEspecificacion();
+}
+
+function actualizarBotonEspecificacion() {
+  const lista = $("listaEspecificaciones");
+  const boton = $("agregarEspecificacion");
+  if (lista && boton) boton.disabled = lista.children.length >= 20;
+}
+
+function mostrarEspecificaciones(datos, valoresPrevios) {
+  const lista = $("listaEspecificaciones");
+  if (!lista) return;
+  lista.replaceChildren();
+  if (Array.isArray(datos)) {
+    datos.forEach((dato) => agregarFilaEspecificacion(dato.nombre || "", dato.valor || ""));
+  } else if (Array.isArray(valoresPrevios?.nombres) && Array.isArray(valoresPrevios?.valores)) {
+    valoresPrevios.nombres.forEach((nombre, indice) => agregarFilaEspecificacion(nombre || "", valoresPrevios.valores[indice] || ""));
+  }
+  if (!lista.children.length) agregarFilaEspecificacion();
+  actualizarBotonEspecificacion();
+}
+
 function previsualizarImagen(event) {
   const input = event.target;
 
@@ -209,6 +321,10 @@ function limpiarFormulario() {
   }
 
   mostrarVistaPrevia(null);
+  $("imagenesAdicionales").value = "";
+  limpiarPrevisualizacionesGaleria();
+  mostrarImagenesExistentes([]);
+  mostrarEspecificaciones([]);
   aplicarTipo(true);
   actualizarCampoSerie();
 }
@@ -250,6 +366,10 @@ function cargarFormulario(d) {
   if ($("imagen")) {
     $("imagen").value = "";
   }
+  if ($("imagenesAdicionales")) {
+    $("imagenesAdicionales").value = "";
+  }
+  limpiarPrevisualizacionesGaleria();
 
   aplicarTipo(false);
   cargarComponentesCombo(d.idproducto);
@@ -276,6 +396,16 @@ function cargarFormulario(d) {
     : null;
 
   mostrarVistaPrevia(rutaImagen);
+  mostrarImagenesExistentes(d.imagenes_adicionales || [], d.imagenes_a_eliminar || []);
+  mostrarEspecificaciones(
+    Array.isArray(d.especificacion_nombre)
+      ? null
+      : d.especificaciones || [],
+    {
+      nombres: d.especificacion_nombre,
+      valores: d.especificacion_valor,
+    },
+  );
 }
 
 function abrirModalProducto() {
@@ -304,6 +434,99 @@ document.addEventListener("DOMContentLoaded", function () {
   if (!viewContainer) return;
 
   const tbody = $("tbodyProductos");
+  const panelEscaner = $("panelEscanerCodigoProducto");
+  const estadoEscaner = $("estadoEscanerCodigoProducto");
+  let lectorCodigo = null;
+
+  async function detenerEscanerCodigo(ocultar = true) {
+    const lector = lectorCodigo;
+    lectorCodigo = null;
+
+    if (lector) {
+      try {
+        if (lector.isScanning) await lector.stop();
+        lector.clear();
+      } catch (error) {
+        console.warn("No se pudo detener el lector de código:", error);
+      }
+    }
+
+    if (ocultar) panelEscaner?.classList.add("d-none");
+  }
+
+  async function iniciarEscanerCodigo() {
+    const campoCodigo = $("codigobarras");
+
+    if (!window.Html5Qrcode || !panelEscaner || !estadoEscaner) {
+      alert("El lector no está disponible. Comprueba tu conexión e inténtalo nuevamente.");
+      return;
+    }
+    if (!window.isSecureContext) {
+      alert("Abre DELAFIBER mediante HTTPS para utilizar la cámara.");
+      return;
+    }
+
+    await detenerEscanerCodigo(false);
+    panelEscaner.classList.remove("d-none");
+    estadoEscaner.textContent = "Solicitando permiso para utilizar la cámara...";
+
+    try {
+      const lector = new Html5Qrcode("lectorCodigoProducto", {
+        verbose: false,
+      });
+      lectorCodigo = lector;
+
+      const alLeer = (texto) => {
+        if (lectorCodigo !== lector) return;
+        const codigo = texto.trim();
+
+        if (!codigo || codigo.length > campoCodigo.maxLength) {
+          estadoEscaner.textContent =
+            "El código leído supera los 13 caracteres permitidos.";
+          return;
+        }
+
+        campoCodigo.value = codigo;
+        campoCodigo.dispatchEvent(new Event("input", { bubbles: true }));
+        void detenerEscanerCodigo();
+        campoCodigo.focus();
+      };
+      const config = { fps: 15 };
+
+      try {
+        await lector.start(
+          { facingMode: "environment" },
+          config,
+          alLeer,
+          () => {},
+        );
+      } catch {
+        const camaras = await Html5Qrcode.getCameras();
+        if (!camaras?.length) throw new Error("No se encontraron cámaras.");
+        await lector.start(camaras[0].id, config, alLeer, () => {});
+      }
+
+      estadoEscaner.textContent = "Apunta al código de barras del producto.";
+    } catch (error) {
+      estadoEscaner.textContent =
+        "No se pudo iniciar la cámara. Comprueba los permisos y la conexión HTTPS.";
+      await detenerEscanerCodigo(false);
+      console.error("Error al iniciar el lector de producto:", error);
+    }
+  }
+
+  $("btnEscanearCodigoProducto")?.addEventListener("click", () => {
+    void iniciarEscanerCodigo();
+  });
+  $("btnCerrarEscanerCodigoProducto")?.addEventListener("click", () => {
+    void detenerEscanerCodigo();
+  });
+  $("modalProducto")?.addEventListener("hidden.bs.modal", () => {
+    void detenerEscanerCodigo();
+  });
+  window.addEventListener("pagehide", () => {
+    void detenerEscanerCodigo();
+  });
 
   $("btnAgregarComponente")?.addEventListener("click", () => {
     const idproducto = Number($("comboProducto")?.value || 0);
@@ -331,12 +554,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
   $("tipo")?.addEventListener("change", () => {
     aplicarTipo(true);
+    if ($("tipo").value !== "PRODUCTO") void detenerEscanerCodigo();
   });
 
   aplicarTipo(true);
   actualizarCampoSerie();
   $("controlaserie")?.addEventListener("change", actualizarCampoSerie);
   $("tipo")?.addEventListener("change", actualizarCampoSerie);
+  $("imagenesAdicionales")?.addEventListener("change", (event) => {
+    mostrarPrevisualizacionesGaleria(event.target.files);
+  });
+  $("agregarEspecificacion")?.addEventListener("click", () => {
+    agregarFilaEspecificacion();
+  });
 
   if (typeof FORM_PREVIO !== "undefined" && FORM_PREVIO) {
     cargarFormulario(FORM_PREVIO);

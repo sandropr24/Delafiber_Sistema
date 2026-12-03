@@ -17,7 +17,7 @@ $formatearCantidad = static function ($valor, $unidad) {
 ?>
 
 
-<div class="container-fluid df-page" id="viewKardex" data-url-buscar="<?= base_url('admin/kardex/buscar_tabla') ?>">
+<div class="container-fluid df-page" id="viewKardex" data-url-buscar="<?= base_url('admin/kardex/buscar_tabla') ?>" data-url-limites="<?= base_url('admin/kardex/limites') ?>">
     <?= view('partials/ruta', ['uiSection' => 'Inventario', 'uiCurrent' => 'Kardex', 'uiSectionUrl' => null]) ?>
     <div class="df-page-heading">
         <div>
@@ -36,7 +36,7 @@ $formatearCantidad = static function ($valor, $unidad) {
         <div class="col-md-4">
             <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-danger border-4">
                 <div class="text-muted small text-uppercase fw-semibold">Stock en Alerta / Crítico</div>
-                <div class="h4 fw-bold text-danger mb-0 mt-1">
+                <div class="h4 fw-bold text-danger mb-0 mt-1" id="contadorStockCritico">
                     <?php
                     $criticos = 0;
                     if (!empty($stock)) {
@@ -107,7 +107,7 @@ $formatearCantidad = static function ($valor, $unidad) {
                             <th class="py-3 text-end" style="width: 130px;">Costo Prom.</th>
                             <th class="py-3 text-end" style="width: 130px;">Valor Total</th>
                             <th class="py-3 text-center" style="width: 150px;">Mín / Máx</th>
-                            <th class="py-3 text-center" style="width: 100px;">Acciones</th>
+                            <th class="py-3 text-center" style="width: 130px;">Acciones</th>
                         </tr>
                     </thead>
                     <tbody class="bg-white" id="tbodyKardex">
@@ -139,9 +139,18 @@ $formatearCantidad = static function ($valor, $unidad) {
                                         </span>
                                     </td>
                                     <td class="text-center px-4 align-middle">
-                                        <a href="<?= base_url('admin/kardex/historial/' . $item['idkardex']) ?>" class="btn btn-sm btn-light text-primary border-0 shadow-sm" title="Ver Historial de Movimientos en Kardex">
-                                            <i class="bi bi-eye fs-5"></i>
-                                        </a>
+                                        <div class="d-flex align-items-center justify-content-center flex-nowrap gap-1">
+                                            <button type="button" class="btn btn-sm btn-light text-primary border-0 shadow-sm btn-editar-limites"
+                                                title="Editar límites de stock" data-bs-toggle="modal" data-bs-target="#modalLimitesKardex"
+                                                data-id="<?= (int) $item['idkardex'] ?>" data-producto="<?= esc($item['producto'], 'attr') ?>"
+                                                data-local="<?= esc($item['local'], 'attr') ?>" data-stock="<?= esc($item['stockactual'], 'attr') ?>" data-minima="<?= esc($item['minima'], 'attr') ?>"
+                                                data-maxima="<?= esc($item['maxima'], 'attr') ?>">
+                                                <i class="bi bi-pencil-square fs-5"></i>
+                                            </button>
+                                            <a href="<?= base_url('admin/kardex/historial/' . $item['idkardex']) ?>" class="btn btn-sm btn-light text-primary border-0 shadow-sm" title="Ver Historial de Movimientos en Kardex">
+                                                <i class="bi bi-eye fs-5"></i>
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -158,6 +167,42 @@ $formatearCantidad = static function ($valor, $unidad) {
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalLimitesKardex" tabindex="-1" aria-labelledby="tituloLimitesKardex" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="formLimitesKardex">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloLimitesKardex">Editar límites de stock</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <?= csrf_field() ?>
+                    <div class="mb-3">
+                        <div class="fw-semibold" id="limitesProducto"></div>
+                        <div class="small text-muted" id="limitesLocal"></div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="limiteMinimo">Stock mínimo</label>
+                            <input type="number" class="form-control" id="limiteMinimo" name="minima" min="0" max="99999999.99" step="0.01" required>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="limiteMaximo">Stock máximo</label>
+                            <input type="number" class="form-control" id="limiteMaximo" name="maxima" min="0" max="99999999.99" step="0.01" required>
+                        </div>
+                    </div>
+                    <div class="alert alert-info small mt-3 mb-0">Se mostrará una alerta cuando el stock sea menor o igual al mínimo configurado.</div>
+                    <div class="text-danger small mt-2 d-none" id="errorLimitesKardex" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="guardarLimitesKardex">Guardar límites</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

@@ -29,8 +29,8 @@
         <?= csrf_field() ?>
         <div class="compra-layout">
             <div class="compra-principal">
-                <section class="compra-section" aria-labelledby="tituloDatosCompra">
-                    <header class="compra-section-header">
+                <section class="compra-section compra-datos-compacta" aria-labelledby="tituloDatosCompra">
+                    <header class="compra-section-header compra-section-header--compacto">
                         <span class="compra-paso" aria-hidden="true">01</span>
                         <div>
                             <h2 id="tituloDatosCompra">Datos de la compra</h2>
@@ -38,9 +38,9 @@
                         </div>
                         <span class="compra-campos-nota"><span class="compra-required">*</span> Obligatorios</span>
                     </header>
-                    <div class="compra-section-body">
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
+                    <div class="compra-section-body compra-datos-body">
+                        <div class="compra-datos-fila-1">
+                            <div>
                                 <label for="idproveedor" class="form-label">Proveedor <span class="compra-required">*</span></label>
                                 <select class="form-select" name="idproveedor" id="idproveedor" required>
                                     <option value="" selected disabled>Selecciona un proveedor</option>
@@ -49,7 +49,7 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="col-12 col-md-6">
+                            <div>
                                 <label for="idlocal" class="form-label">Almacén de destino <span class="compra-required">*</span></label>
                                 <select class="form-select" name="idlocal" id="idlocal" required>
                                     <?php foreach ($locales as $loc): ?>
@@ -57,10 +57,13 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+                            <div>
+                                <label for="fechacompra" class="form-label">Fecha de compra <span class="compra-required">*</span></label>
+                                <input type="date" class="form-control" name="fechacompra" id="fechacompra" value="<?= date('Y-m-d') ?>" required>
+                            </div>
                         </div>
-                        <div class="compra-separador"></div>
-                        <div class="row g-3">
-                            <div class="col-12 col-sm-4">
+                        <div class="compra-datos-fila-2">
+                            <div>
                                 <label for="tipocomprobante" class="form-label">Comprobante <span class="compra-required">*</span></label>
                                 <select class="form-select" name="tipocomprobante" id="tipocomprobante" required>
                                     <option value="FACTURA">Factura</option>
@@ -68,26 +71,22 @@
                                     <option value="GUIA">Guía de remisión</option>
                                 </select>
                             </div>
-                            <div class="col-6 col-sm-4">
+                            <div>
                                 <label for="serie" class="form-label">Serie <span class="compra-required">*</span></label>
                                 <input type="text" class="form-control" name="serie" id="serie" placeholder="Ej. F001" maxlength="20" required>
                             </div>
-                            <div class="col-6 col-sm-4">
+                            <div>
                                 <label for="numero" class="form-label">Número <span class="compra-required">*</span></label>
                                 <input type="text" class="form-control" name="numero" id="numero" placeholder="Ej. 000123" maxlength="20" required>
                             </div>
-                            <div class="col-12 col-sm-4">
-                                <label for="fechacompra" class="form-label">Fecha de compra <span class="compra-required">*</span></label>
-                                <input type="date" class="form-control" name="fechacompra" id="fechacompra" value="<?= date('Y-m-d') ?>" required>
-                            </div>
-                            <div class="col-6 col-sm-4">
+                            <div>
                                 <label for="moneda" class="form-label">Moneda</label>
                                 <select name="moneda" id="moneda" class="form-select">
                                     <option value="PEN">Soles (PEN)</option>
                                     <option value="USD">Dólares (USD)</option>
                                 </select>
                             </div>
-                            <div class="col-6 col-sm-4">
+                            <div>
                                 <label for="tipocambio" class="form-label">Tipo de cambio</label>
                                 <input type="number" class="form-control" name="tipocambio" id="tipocambio" min="0.0001" step="0.0001" value="1.0000" aria-describedby="ayudaTipoCambio" required readonly>
                             </div>
@@ -143,6 +142,21 @@
                             <p>Ingresa una serie diferente por cada unidad antes de agregar el producto.</p>
                             <div class="row g-2" id="camposSeriesCompra"></div>
                         </div>
+                        <div class="modal fade" id="modalEscanerSerie" tabindex="-1" aria-labelledby="tituloEscanerSerie" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="tituloEscanerSerie">Escanear número de serie</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p class="small text-muted">Enfoca el código de barras correspondiente al S/N del equipo.</p>
+                                        <div id="lectorSerieCompra" class="compra-lector-serie"></div>
+                                        <p class="small mt-2" id="estadoLectorSerie" role="status" aria-live="polite"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="compra-tabla-cabecera">
                             <span>Detalle de productos</span>
                             <span class="compra-tabla-nota">Importes en la moneda seleccionada</span>
@@ -185,8 +199,14 @@
                     </div>
                     <div class="compra-resumen-cuerpo">
                         <dl class="compra-resumen-datos">
-                            <div><dt>Proveedor</dt><dd id="resumenProveedor" class="compra-sin-dato">Sin seleccionar</dd></div>
-                            <div><dt>Almacén de destino</dt><dd id="resumenAlmacen">Sin seleccionar</dd></div>
+                            <div>
+                                <dt>Proveedor</dt>
+                                <dd id="resumenProveedor" class="compra-sin-dato">Sin seleccionar</dd>
+                            </div>
+                            <div>
+                                <dt>Almacén de destino</dt>
+                                <dd id="resumenAlmacen">Sin seleccionar</dd>
+                            </div>
                         </dl>
                         <div class="compra-resumen-desglose">
                             <div><span>Moneda</span><strong id="resumenMoneda">Soles · PEN</strong></div>
@@ -207,7 +227,9 @@
                 </section>
                 <div class="compra-inventario-nota">
                     <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
-                    <div><strong>Ingreso al inventario</strong><p>Al guardar, el stock y el Kardex se actualizarán en el almacén seleccionado.</p></div>
+                    <div><strong>Ingreso al inventario</strong>
+                        <p>Al guardar, el stock y el Kardex se actualizarán en el almacén seleccionado.</p>
+                    </div>
                 </div>
                 <div class="visually-hidden" id="anuncioDetalleCompra" role="status" aria-live="polite" aria-atomic="true"></div>
             </aside>
@@ -216,5 +238,6 @@
 </div>
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
-<script src="<?= base_url('js/compras/nuevo.js') ?>"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= base_url('js/compras/nuevo.js') ?>?v=<?= filemtime(FCPATH . 'js/compras/nuevo.js') ?>"></script>
 <?= $this->endSection() ?>

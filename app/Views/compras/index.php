@@ -2,6 +2,8 @@
 
 <?= $this->section('contenido') ?>
 
+<?php /*** @var string $titulo*/ ?>
+
 <div class="container-fluid df-page">
     <?= view('partials/ruta', ['uiSection' => 'Inventario', 'uiCurrent' => 'Compras', 'uiSectionUrl' => null]) ?>
     <div class="df-page-heading">
@@ -100,9 +102,9 @@
             </div>
         </div>
         <?php if (isset($pager)): ?>
-        <div class="card-footer d-flex justify-content-center py-3">
-            <?= $pager->links('compras', 'default_full') ?>
-        </div>
+            <div class="card-footer d-flex justify-content-center py-3">
+                <?= $pager->links('compras', 'default_full') ?>
+            </div>
         <?php endif; ?>
     </div>
 </div>

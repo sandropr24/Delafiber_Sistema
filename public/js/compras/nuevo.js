@@ -58,6 +58,151 @@ document.addEventListener("DOMContentLoaded", function () {
   const plantillaVacia = filaVacia.cloneNode(true);
   const panelSeries = document.getElementById("panelSeriesCompra");
   const camposSeries = document.getElementById("camposSeriesCompra");
+  const modalEscanerEl = document.getElementById("modalEscanerSerie");
+  const estadoLector = document.getElementById("estadoLectorSerie");
+  let lectorSerie = null;
+  let campoDestino = null;
+  let procesandoLectura = false;
+  const modalEscaner =
+    window.bootstrap?.Modal && modalEscanerEl
+      ? new window.bootstrap.Modal(modalEscanerEl)
+      : null;
+
+  async function detenerEscaner() {
+    const lector = lectorSerie;
+    lectorSerie = null;
+    if (!lector) return;
+    try {
+      if (lector.isScanning) await lector.stop();
+      lector.clear();
+    } catch (error) {
+      console.warn("No se pudo detener el lector:", error);
+    }
+  }
+
+  async function iniciarEscaner(campo) {
+    if (!modalEscaner || !window.Html5Qrcode) {
+      mostrarAviso(
+        "Escáner no disponible",
+        "Comprueba la conexión y que Bootstrap y la librería de lectura estén cargados.",
+        campo,
+      );
+      return;
+    }
+    if (!window.isSecureContext) {
+      mostrarAviso(
+        "Se requiere HTTPS",
+        "Abre DELAFIBER mediante una dirección HTTPS para utilizar la cámara del celular.",
+        campo,
+      );
+      return;
+    }
+
+    campoDestino = campo;
+    procesandoLectura = false;
+    estadoLector.textContent = "Solicitando permiso para utilizar la cámara...";
+
+    if (!modalEscanerEl.classList.contains("show")) {
+      await new Promise((resolve) => {
+        modalEscanerEl.addEventListener("shown.bs.modal", resolve, {
+          once: true,
+        });
+        modalEscaner.show();
+      });
+    }
+
+    await detenerEscaner();
+
+    try {
+      const instanciaLector = new Html5Qrcode("lectorSerieCompra", {
+        verbose: false,
+      });
+
+      lectorSerie = instanciaLector;
+
+      const config = {
+        fps: 15,
+      };
+
+      const onScanSuccess = (texto) => {
+        if (procesandoLectura || lectorSerie !== instanciaLector) return;
+        const serie = texto.trim();
+        if (!serie || serie.length > 60) {
+          estadoLector.textContent =
+            "El código leído no es válido (máximo 60 caracteres).";
+          return;
+        }
+        const duplicada = [
+          ...camposSeries.querySelectorAll("input.serie-compra"),
+        ].some(
+          (input) =>
+            input !== campoDestino &&
+            input.value.trim().toUpperCase() === serie.toUpperCase(),
+        );
+        const enDetalle = [
+          ...tablaDetalle.querySelectorAll('input[name="series_items[]"]'),
+        ].some((input) => {
+          try {
+            return JSON.parse(input.value || "[]").some(
+              (valor) => String(valor).toUpperCase() === serie.toUpperCase(),
+            );
+          } catch {
+            return false;
+          }
+        });
+        if (duplicada || enDetalle) {
+          estadoLector.textContent = "Serie repetida. Escanea otra etiqueta.";
+          return;
+        }
+        procesandoLectura = true;
+        if (campoDestino?.isConnected) {
+          campoDestino.value = serie;
+          campoDestino.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        modalEscaner.hide();
+        const siguiente = [
+          ...camposSeries.querySelectorAll("input.serie-compra"),
+        ].find((input) => !input.value.trim());
+        (siguiente || campoDestino)?.focus();
+      };
+
+      try {
+        await instanciaLector.start(
+          { facingMode: "environment" },
+          config,
+          onScanSuccess,
+          () => {},
+        );
+      } catch {
+        const camaras = await Html5Qrcode.getCameras();
+        if (!camaras || camaras.length === 0) {
+          throw new Error("No se encontraron cámaras conectadas.");
+        }
+        await instanciaLector.start(
+          camaras[0].id,
+          config,
+          onScanSuccess,
+          () => {},
+        );
+      }
+
+      estadoLector.textContent =
+        "Apunta al código de barras del número de serie.";
+    } catch (error) {
+      estadoLector.textContent =
+        "No se pudo iniciar la cámara. Comprueba los permisos, HTTPS y que ninguna otra aplicación la esté usando.";
+      await detenerEscaner();
+      console.error("Error de cámara:", error);
+    }
+  }
+
+  modalEscanerEl?.addEventListener("hidden.bs.modal", () => {
+    void detenerEscaner();
+  });
+  window.addEventListener("pagehide", () => {
+    void detenerEscaner();
+  });
+
   function controlaSerie() {
     return selectProducto.selectedOptions[0]?.dataset.serie === "1";
   }
@@ -74,9 +219,9 @@ document.addEventListener("DOMContentLoaded", function () {
         '<div class="small text-danger">Ingrese entre 1 y 100 unidades por línea.</div>';
       return;
     }
-    const anteriores = [...camposSeries.querySelectorAll("input")].map(
-      (i) => i.value,
-    );
+    const anteriores = [
+      ...camposSeries.querySelectorAll("input.serie-compra"),
+    ].map((i) => i.value);
     camposSeries.innerHTML = "";
     for (let i = 0; i < cantidad; i++) {
       const div = document.createElement("div");
@@ -92,7 +237,19 @@ document.addEventListener("DOMContentLoaded", function () {
       input.maxLength = 60;
       input.placeholder = "Número de serie";
       input.value = anteriores[i] || "";
-      div.append(label, input);
+      const grupo = document.createElement("div");
+      grupo.className = "input-group";
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "btn btn-outline-primary";
+      boton.innerHTML =
+        '<i class="bi bi-camera" aria-hidden="true"></i> Escanear';
+      boton.setAttribute("aria-label", `Escanear serie de unidad ${i + 1}`);
+      boton.addEventListener("click", () => {
+        void iniciarEscaner(input);
+      });
+      grupo.append(input, boton);
+      div.append(label, grupo);
       camposSeries.appendChild(div);
     }
   }
@@ -130,7 +287,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   function actualizarUnidad() {
     const unidad = unidadSeleccionada();
-    const decimal = unidad === "M"; // Metro: fracciones; demás unidades actuales: enteros.
+    const decimal = unidad === "M";
     inputCantidad.step = decimal ? "0.01" : "1";
     inputCantidad.min = decimal ? "0.01" : "1";
     etiquetaUnidad.textContent = selectProducto.value ? "(" + unidad + ")" : "";
@@ -165,7 +322,6 @@ document.addEventListener("DOMContentLoaded", function () {
   selectProducto.addEventListener("change", function () {
     inputCantidad.setCustomValidity("");
     actualizarUnidad();
-    const selectedOption = this.options[this.selectedIndex];
     inputPrecio.value = "";
     actualizarSeries();
   });
@@ -370,9 +526,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("resumenLineas").textContent = productos.length;
     document.getElementById("resumenSeries").textContent = [
       ...tablaDetalle.querySelectorAll('input[name="series_items[]"]'),
-    ].reduce((total, input) => total + JSON.parse(input.value || "[]").length, 0);
+    ].reduce(
+      (total, input) => total + JSON.parse(input.value || "[]").length,
+      0,
+    );
   }
 
-  document.getElementById("formCompra").addEventListener("change", actualizarResumen);
+  document
+    .getElementById("formCompra")
+    .addEventListener("change", actualizarResumen);
   actualizarResumen();
 });

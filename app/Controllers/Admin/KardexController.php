@@ -46,6 +46,52 @@ class KardexController extends BaseController
         return $this->response->setJSON($stock);
     }
 
+    public function actualizarLimites($idkardex)
+    {
+        $registro = $this->kardexModel->find($idkardex);
+        if (!$registro) {
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'mensaje' => 'Registro de kardex no encontrado.']);
+            }
+            return redirect()->to(base_url('admin/kardex'))->with('error', 'Registro de kardex no encontrado.');
+        }
+
+        $normalizar = static function ($valor): ?float {
+            $texto = trim(str_replace(',', '.', (string) $valor));
+            if ($texto === '' || !is_numeric($texto)) return null;
+            $numero = (float) $texto;
+            return is_finite($numero) ? $numero : null;
+        };
+
+        $minima = $normalizar($this->request->getPost('minima'));
+        $maxima = $normalizar($this->request->getPost('maxima'));
+
+        if ($minima === null || $maxima === null || $minima < 0 || $maxima < 0 || $maxima > 99999999.99 || $minima > 99999999.99) {
+            $mensaje = 'Ingrese valores válidos para el mínimo y máximo.';
+        } elseif ($maxima < $minima) {
+            $mensaje = 'El máximo debe ser mayor o igual al mínimo.';
+        } else {
+            $actualizado = $this->kardexModel->update((int) $idkardex, [
+                'minima' => round($minima, 2),
+                'maxima' => round($maxima, 2),
+            ]);
+            if (!$actualizado) {
+                $mensaje = 'No se pudieron guardar los límites de stock.';
+            } else {
+                $mensaje = 'Límites de stock actualizados correctamente.';
+                if ($this->request->isAJAX()) {
+                    return $this->response->setJSON(['ok' => true, 'mensaje' => $mensaje]);
+                }
+                return redirect()->to(base_url('admin/kardex'))->with('mensaje', $mensaje);
+            }
+        }
+
+        if ($this->request->isAJAX()) {
+            return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'mensaje' => $mensaje]);
+        }
+        return redirect()->to(base_url('admin/kardex'))->with('error', $mensaje);
+    }
+
     public function historial($idkardex)
     {
         $kardexInfo = $this->kardexModel->select('kardex.*, productos.nombre as producto, locales.nombrelocal as local, unidadesmedida.abreviatura as unidad')

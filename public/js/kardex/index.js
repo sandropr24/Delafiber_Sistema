@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (!view) return;
 
   const urlBuscar = view.dataset.urlBuscar;
+  const urlLimites = view.dataset.urlLimites;
   const inputBuscar = document.getElementById("inputBuscarKardex");
   const selectLocal = document.getElementById("selectLocal");
   const tbody = document.getElementById("tbodyKardex");
@@ -64,6 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const clase = critico ? "danger" : "success";
       const id = encodeURIComponent(String(item.idkardex));
       const urlHistorial = `${String(baseUrl).replace(/\/+$/, "")}/admin/kardex/historial/${id}`;
+      const datosEditar = `data-id="${escapar(item.idkardex)}" data-producto="${escapar(item.producto)}" data-local="${escapar(item.local)}" data-stock="${stock}" data-minima="${minimo}" data-maxima="${maximo}"`;
 
       const fila = document.createElement("tr");
       fila.style.borderBottom = "1px solid #f0f0f0";
@@ -84,9 +86,14 @@ document.addEventListener("DOMContentLoaded", function () {
           </span>
         </td>
         <td class="text-center px-4 align-middle">
+          <div class="d-flex align-items-center justify-content-center flex-nowrap gap-1">
+          <button type="button" class="btn btn-sm btn-light text-primary border-0 shadow-sm btn-editar-limites" title="Editar límites de stock" data-bs-toggle="modal" data-bs-target="#modalLimitesKardex" ${datosEditar}>
+            <i class="bi bi-pencil-square fs-5"></i>
+          </button>
           <a href="${urlHistorial}" class="btn btn-sm btn-light text-primary border-0 shadow-sm" title="Ver Historial de Movimientos en Kardex">
             <i class="bi bi-eye fs-5"></i>
           </a>
+          </div>
         </td>`;
       fragmento.appendChild(fila);
     });
@@ -128,6 +135,67 @@ document.addEventListener("DOMContentLoaded", function () {
     selectLocal.addEventListener("change", function () {
       clearTimeout(temporizador);
       buscar();
+    });
+  }
+
+  const modal = document.getElementById("modalLimitesKardex");
+  const form = document.getElementById("formLimitesKardex");
+  const minimoInput = document.getElementById("limiteMinimo");
+  const maximoInput = document.getElementById("limiteMaximo");
+  const error = document.getElementById("errorLimitesKardex");
+  let idKardex = 0;
+  let stockKardex = 0;
+  let eraCritico = false;
+
+  document.addEventListener("click", function (evento) {
+    const boton = evento.target.closest(".btn-editar-limites");
+    if (!boton) return;
+    idKardex = Number(boton.dataset.id || 0);
+    stockKardex = Number(boton.dataset.stock || 0);
+    eraCritico = stockKardex <= Number(boton.dataset.minima || 0);
+    document.getElementById("limitesProducto").textContent = boton.dataset.producto || "";
+    document.getElementById("limitesLocal").textContent = boton.dataset.local || "";
+    minimoInput.value = boton.dataset.minima || "0";
+    maximoInput.value = boton.dataset.maxima || "0";
+    error.classList.add("d-none");
+  });
+
+  if (form) {
+    form.addEventListener("submit", async function (evento) {
+      evento.preventDefault();
+      error.classList.add("d-none");
+      if (Number(maximoInput.value) < Number(minimoInput.value)) {
+        error.textContent = "El máximo debe ser mayor o igual al mínimo.";
+        error.classList.remove("d-none");
+        return;
+      }
+
+      const boton = document.getElementById("guardarLimitesKardex");
+      boton.disabled = true;
+      try {
+        const respuesta = await fetch(`${String(urlLimites).replace(/\/+$/, "")}/${idKardex}`, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
+        });
+        const datos = await respuesta.json();
+        if (!respuesta.ok || !datos.ok) throw new Error(datos.mensaje || "No se pudo guardar.");
+
+        if (window.bootstrap && modal) window.bootstrap.Modal.getOrCreateInstance(modal).hide();
+
+        const nuevoMinimo = Number(minimoInput.value);
+        const ahoraEsCritico = stockKardex <= nuevoMinimo;
+        const contador = document.getElementById("contadorStockCritico");
+        if (contador && eraCritico !== ahoraEsCritico) {
+          contador.textContent = String(Math.max(0, Number(contador.textContent) + (ahoraEsCritico ? 1 : -1)));
+        }
+        buscar();
+      } catch (excepcion) {
+        error.textContent = excepcion.message;
+        error.classList.remove("d-none");
+      } finally {
+        boton.disabled = false;
+      }
     });
   }
 });

@@ -1,9 +1,11 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('styles') ?>
-<link rel="stylesheet" href="<?= base_url('css/catalogos/index.css') ?>?v=2">
+<link rel="stylesheet" href="<?= base_url('css/catalogos/index.css') ?>?v=3">
 <?= $this->endSection() ?>
 <?= $this->section('contenido') ?>
+<?php /*** @var string $titulo*/ ?>
+
 <div class="container-fluid df-page" id="viewCatalogos">
     <?= view('partials/ruta', ['uiSection' => 'Inventario', 'uiCurrent' => 'Catálogos', 'uiSectionUrl' => null]) ?>
     <div class="df-page-heading">
@@ -62,7 +64,7 @@
                                 <th style="width: 70px;" class="ps-4">ID</th>
                                 <th>Nombre de Categoría</th>
                                 <th>Categoría Padre</th>
-                                <th class="text-center" style="width: 130px;">Productos</th>
+                                <th class="text-center" style="width: 180px;">Productos</th>
                                 <th class="text-center" style="width: 110px;">Estado</th>
                                 <th style="width: 130px;" class="text-end pe-4">Acciones</th>
                             </tr>
@@ -186,8 +188,8 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>
+<script {csp-script-nonce}>
     const BASE_URL = "<?= rtrim(base_url(), '/') ?>";
 </script>
-<script src="<?= base_url('js/catalogos/index.js') ?>?v=2"></script>
+<script src="<?= base_url('js/catalogos/index.js') ?>?v=3"></script>
 <?= $this->endSection() ?>
