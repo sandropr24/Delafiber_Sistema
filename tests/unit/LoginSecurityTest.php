@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\LoginAttemptService;
+use App\Models\UsuarioModel;
 use CodeIgniter\Cache\CacheInterface;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\URI;
@@ -9,6 +10,26 @@ use Config\App;
 
 final class LoginSecurityTest extends CIUnitTestCase
 {
+    private function usuarioModel(): UsuarioModel
+    {
+        return new class extends UsuarioModel {
+            public function __construct() {}
+            public function aplicarHash(array $datos): array { return $this->hashearClave($datos); }
+        };
+    }
+
+    public function testUsuarioNuevoHasheaLaClavePlanaSinDuplicarUnHashExistente(): void
+    {
+        $modelo = $this->usuarioModel();
+        $clave = 'una-clave-segura-123';
+        $resultado = $modelo->aplicarHash(['data' => ['claveacceso' => $clave]]);
+        $hash = $resultado['data']['claveacceso'];
+
+        $this->assertNotSame($clave, $hash);
+        $this->assertTrue(password_verify($clave, $hash));
+        $this->assertSame($hash, $modelo->aplicarHash(['data' => ['claveacceso' => $hash]])['data']['claveacceso']);
+    }
+
     private function servicio(): array
     {
         $s = (object) ['valores' => [], 'ahora' => 1000, 'ttl' => []];

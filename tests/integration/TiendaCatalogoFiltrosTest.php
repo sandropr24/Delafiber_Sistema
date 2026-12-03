@@ -18,8 +18,11 @@ final class TiendaCatalogoFiltrosTest extends CIUnitTestCase
             'CREATE TABLE categorias (idcategoria INTEGER PRIMARY KEY, idcategoriapadre INTEGER, categoria TEXT, estado INTEGER)',
             'CREATE TABLE marcas (idmarca INTEGER PRIMARY KEY, marca TEXT, estado INTEGER)',
             'CREATE TABLE unidadesmedida (idunidad INTEGER PRIMARY KEY, abreviatura TEXT)',
-            'CREATE TABLE productos (idproducto INTEGER PRIMARY KEY, idcategoria INTEGER, idmarca INTEGER, idunidad INTEGER, tipo TEXT, nombre TEXT, descripcion TEXT, modelo TEXT, precioventa NUMERIC, preciocosto NUMERIC, imagen TEXT, garantiameses INTEGER, estado INTEGER)',
+            'CREATE TABLE productos (idproducto INTEGER PRIMARY KEY, idcategoria INTEGER, idmarca INTEGER, idunidad INTEGER, tipo TEXT, nombre TEXT, descripcion TEXT, modelo TEXT, precioventa NUMERIC, preciocosto NUMERIC, imagen TEXT, garantiameses INTEGER, controlastock INTEGER DEFAULT 1, estado INTEGER)',
             'CREATE TABLE combo_detalle (idcombo INTEGER, idproducto INTEGER, cantidad NUMERIC)',
+            'CREATE TABLE locales (idlocal INTEGER PRIMARY KEY, tipolocal TEXT)',
+            'CREATE TABLE kardex (idkardex INTEGER PRIMARY KEY, idproducto INTEGER, idlocal INTEGER, stockactual NUMERIC)',
+            'CREATE TABLE reservas_stock (idkardex INTEGER, cantidad NUMERIC, estado TEXT)',
         ] as $sql) $this->conexion->query($sql);
         $this->conexion->table('categorias')->insertBatch([
             ['idcategoria' => 1, 'idcategoriapadre' => null, 'categoria' => 'Redes', 'estado' => 1],

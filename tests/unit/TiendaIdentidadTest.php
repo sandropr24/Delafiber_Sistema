@@ -27,27 +27,30 @@ final class TiendaIdentidadTest extends CIUnitTestCase
 
     private function datos(): array
     {
-        return ['email' => 'cliente@example.com', 'nombre' => 'Cliente de prueba', 'clave' => bin2hex(random_bytes(16)), 'tipodoc' => 'DNI', 'numerodoc' => '00000001'];
+        return [
+            'email' => 'cliente@example.com', 'nombre' => 'Cliente de prueba', 'clave' => bin2hex(random_bytes(16)),
+            'tipodoc' => 'DNI', 'numerodoc' => '00000001', 'telefono' => '999 999 999',
+            'direccion' => 'Avenida Principal 123',
+        ];
     }
 
-    public function testRegistroQuedaInactivoYElEnlaceActivaSoloUnaVez(): void
+    public function testRegistroQuedaActivoSinEnviarCorreo(): void
     {
         [$db, $estado] = $this->memoryDatabase(['personas' => [], 'cliente_cuentas' => []]);
         $correo = $this->correo();
-        $servicio = new ClienteRegistroService($db, $correo);
+        $servicio = new ClienteRegistroService($db);
         $datos = $this->datos();
         $this->assertTrue($servicio->registrar($datos));
         $cuenta = $estado->tablas['cliente_cuentas'][0];
-        $this->assertSame(0, $cuenta['activo']);
+        $persona = $estado->tablas['personas'][0];
+        $this->assertSame(1, $cuenta['activo']);
+        $this->assertSame('999 999 999', $persona['telefono']);
+        $this->assertSame('Avenida Principal 123', $persona['direccion']);
         $this->assertNull($cuenta['email_verificado_en']);
         $this->assertTrue(password_verify($datos['clave'], $cuenta['clave_hash']));
-        preg_match('~/cliente/verificar/([a-f0-9]{64})~', $correo->mensajes[0]['mensaje'], $m);
-        $this->assertSame(hash('sha256', $m[1]), $cuenta['verificacion_token_hash']);
-        $this->assertGreaterThan(time() + 86390, strtotime($cuenta['verificacion_expira_en']));
-        $this->assertTrue($servicio->verificar($m[1]));
-        $this->assertSame(1, $estado->tablas['cliente_cuentas'][0]['activo']);
-        $this->assertNull($estado->tablas['cliente_cuentas'][0]['verificacion_token_hash']);
-        $this->assertFalse($servicio->verificar($m[1]));
+        $this->assertNull($cuenta['verificacion_token_hash']);
+        $this->assertNull($cuenta['verificacion_expira_en']);
+        $this->assertSame([], $correo->mensajes);
     }
 
     public function testDniAjenoNoSeApropiaNiModificaLaPersonaYNoEnviaCorreo(): void
@@ -55,41 +58,28 @@ final class TiendaIdentidadTest extends CIUnitTestCase
         $original = ['idpersona' => 7, 'tipodoc' => 'DNI', 'numerodoc' => '00000001', 'email' => 'titular@example.com', 'nombres' => 'Titular'];
         [$db, $estado] = $this->memoryDatabase(['personas' => [$original], 'cliente_cuentas' => []]);
         $correo = $this->correo();
-        $this->assertFalse((new ClienteRegistroService($db, $correo))->registrar($this->datos()));
+        $this->assertFalse((new ClienteRegistroService($db))->registrar($this->datos()));
         $this->assertSame([$original], $estado->tablas['personas']);
         $this->assertSame([], $estado->tablas['cliente_cuentas']);
         $this->assertSame([], $correo->mensajes);
     }
 
-    public function testReenvioNoCambiaPasswordYTokenAnteriorYVencidoNoActivan(): void
+    public function testCorreoDuplicadoNoCambiaLaCuenta(): void
     {
         [$db, $estado] = $this->memoryDatabase(['personas' => [], 'cliente_cuentas' => []]);
-        $correo = $this->correo();
-        $servicio = new ClienteRegistroService($db, $correo);
+        $servicio = new ClienteRegistroService($db);
         $servicio->registrar($this->datos());
-        preg_match('~/verificar/([a-f0-9]{64})~', $correo->mensajes[0]['mensaje'], $anterior);
-        $hash = $estado->tablas['cliente_cuentas'][0]['clave_hash'];
-        $servicio->registrar($this->datos());
-        $this->assertSame($hash, $estado->tablas['cliente_cuentas'][0]['clave_hash']);
-        $this->assertFalse($servicio->verificar($anterior[1]));
-        preg_match('~/verificar/([a-f0-9]{64})~', $correo->mensajes[1]['mensaje'], $nuevo);
-        $estado->tablas['cliente_cuentas'][0]['verificacion_expira_en'] = date('Y-m-d H:i:s', time() - 1);
-        $this->assertFalse($servicio->verificar($nuevo[1]));
-        $this->assertSame(0, $estado->tablas['cliente_cuentas'][0]['activo']);
-    }
-
-    public function testCorreoDuplicadoVerificadoNoCambiaNadaYFalloDeCorreoNoActiva(): void
-    {
-        [$db, $estado] = $this->memoryDatabase(['personas' => [], 'cliente_cuentas' => []]);
-        $correo = $this->correo();
-        $correo->fallar = true;
-        $servicio = new ClienteRegistroService($db, $correo);
-        $this->assertFalse($servicio->registrar($this->datos()));
-        $this->assertSame(0, $estado->tablas['cliente_cuentas'][0]['activo']);
-        $estado->tablas['cliente_cuentas'][0]['email_verificado_en'] = date('Y-m-d H:i:s');
         $antes = $estado->tablas;
         $this->assertFalse($servicio->registrar($this->datos()));
         $this->assertSame($antes, $estado->tablas);
+    }
+
+    public function testRegistroValidaLongitudSegunTipoDeDocumento(): void
+    {
+        [$db] = $this->memoryDatabase(['personas' => [], 'cliente_cuentas' => []]);
+        $servicio = new ClienteRegistroService($db);
+        $this->assertNotEmpty($servicio->errores(array_replace($this->datos(), ['tipodoc' => 'RUC', 'numerodoc' => '12345678'])));
+        $this->assertSame([], $servicio->errores(array_replace($this->datos(), ['tipodoc' => 'RUC', 'numerodoc' => '20123456789'])));
     }
 
     public function testInvitadoNoSeVinculaPorDniYConservaContactoYHashDeSeguimiento(): void

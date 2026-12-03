@@ -7,7 +7,17 @@ const { runInNewContext } = require('node:vm');
 function elemento(texto = '') {
     return {
         textContent: texto, hidden: false, disabled: false, atributos: {}, eventos: {}, enfocado: false,
-        classList: { toggle() {} },
+        classList: {
+            clases: new Set(),
+            add(...clases) { clases.forEach(clase => this.clases.add(clase)); },
+            remove(...clases) { clases.forEach(clase => this.clases.delete(clase)); },
+            contains(clase) { return this.clases.has(clase); },
+            toggle(clase, activa) {
+                if (activa === undefined) activa = !this.clases.has(clase);
+                if (activa) this.clases.add(clase);
+                else this.clases.delete(clase);
+            },
+        },
         setAttribute(nombre, valor) { this.atributos[nombre] = valor; },
         removeAttribute(nombre) { delete this.atributos[nombre]; },
         addEventListener(nombre, accion) { this.eventos[nombre] = accion; },
@@ -24,7 +34,13 @@ function respuesta(datos = {}, status = 200, opciones = {}) {
             success: true, mensaje: 'Producto agregado al carrito.',
             csrf: { name: 'csrf_test_name', hash: 'nuevo-token' },
             carrito: { cantidad: 1, total: '120.50' },
-            producto: { nombre: '<Router>', cantidad_agregada: '1.00', cantidad: '1.00', unidad: 'UND' },
+            producto: {
+                nombre: '<Router>',
+                cantidad_agregada: '1.00',
+                cantidad: '1.00',
+                unidad: 'UND',
+                imagen: null,
+            },
             ...datos,
         }),
         ...opciones,
@@ -46,10 +62,22 @@ function pagina({ fetchDisponible = true, formDataDisponible = true, valida = tr
     const aviso = elemento();
     aviso.hidden = true;
     const partes = Object.fromEntries([
-        'title', 'announcement', 'product', 'total', 'dismiss', 'continue', 'reload',
+        'title', 'announcement', 'product', 'image', 'name', 'quantity', 'total', 'dismiss', 'continue', 'reload',
     ].map(nombre => [nombre, elemento()]));
-    aviso.querySelector = selector => selector === '[data-cart-announcement]'
-        ? partes.announcement : partes[selector.replace('[data-cart-', '').replace('feedback-', '').replace(']', '')];
+    const selectores = {
+        '[data-cart-feedback-title]': partes.title,
+        '[data-cart-announcement]': partes.announcement,
+        '[data-cart-product]': partes.product,
+        '[data-cart-product-image]': partes.image,
+        '[data-cart-product-name]': partes.name,
+        '[data-cart-product-quantity]': partes.quantity,
+        '[data-cart-total]': partes.total,
+        '[data-cart-dismiss]': partes.dismiss,
+        '[data-cart-continue]': partes.continue,
+        '[data-cart-reload]': partes.reload,
+    };
+    aviso.querySelector = selector => selectores[selector] ?? null;
+    aviso.querySelectorAll = () => [];
     const contador = elemento('0');
     const llamadas = [];
     const cola = [];
@@ -66,15 +94,20 @@ function pagina({ fetchDisponible = true, formDataDisponible = true, valida = tr
         } : undefined,
         location: { reload: () => { recargas++; } },
         addEventListener: (nombre, accion) => { eventosVentana[nombre] = accion; },
+        clearTimeout: () => {},
+        setTimeout: accion => { accion(); return 1; },
+        requestAnimationFrame: accion => accion(),
     };
     const document = {
         addEventListener: (nombre, accion) => { eventosDocumento[nombre] = accion; },
-        querySelector: () => aviso,
+        querySelector: selector => selector === '[data-cart-feedback]' ? aviso : null,
         querySelectorAll: selector => ({
             '[data-cart-add]': forms,
             'input[type="hidden"]': campos,
             '[data-cart-count]': [contador],
         })[selector] ?? [],
+        activeElement: null,
+        body: elemento(),
     };
     runInNewContext(readFileSync(resolve(__dirname, '../../public/js/tienda-carrito.js'), 'utf8'), { document, window, Intl });
     eventosDocumento.DOMContentLoaded();
@@ -96,7 +129,8 @@ test('agrega sin navegar, actualiza contador y todos los tokens con datos seguro
     assert.equal(p.contador.textContent, '1');
     assert.equal(p.contador.atributos['aria-label'], '1 artículo distinto');
     assert.equal(p.aviso.hidden, false);
-    assert.equal(p.partes.product.textContent, '<Router> · +1 UND');
+    assert.equal(p.partes.name.textContent, '<Router>');
+    assert.equal(p.partes.quantity.textContent, '+1 UND');
     assert.match(p.partes.total.textContent, /120\.50/);
     assert.equal(p.partes.announcement.atributos.role, 'status');
     assert.deepEqual(p.campos.map(c => c.value), ['nuevo-token', 'nuevo-token', 'nuevo-token', 'anterior']);

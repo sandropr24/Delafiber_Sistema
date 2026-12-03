@@ -17,14 +17,14 @@ final class ServicioConsultaServiceTest extends CIUnitTestCase
             'DBPrefix' => '',
             'foreignKeys' => true,
         ], false);
-        $this->db->query('CREATE TABLE personas (idpersona INTEGER PRIMARY KEY, nombres TEXT, apellidos TEXT, razonsocial TEXT, numerodoc TEXT)');
-        $this->db->query('CREATE TABLE tecnicos (idtecnico INTEGER PRIMARY KEY, nombres TEXT, apellidos TEXT)');
+        $this->db->query('CREATE TABLE personas (idpersona INTEGER PRIMARY KEY, nombres TEXT, apellidos TEXT, razonsocial TEXT, numerodoc TEXT, estado INTEGER DEFAULT 1)');
+        $this->db->query("CREATE TABLE tecnicos (idtecnico INTEGER PRIMARY KEY, nombres TEXT, apellidos TEXT, idpersona INTEGER UNIQUE, estado TEXT DEFAULT 'ACTIVO')");
         $this->db->query('CREATE TABLE unidadesmedida (idunidad INTEGER PRIMARY KEY, abreviatura TEXT)');
         $this->db->query('CREATE TABLE productos (idproducto INTEGER PRIMARY KEY, nombre TEXT, idunidad INTEGER, tipo TEXT)');
         $this->db->query('CREATE TABLE ventas (idventa INTEGER PRIMARY KEY, idcliente INTEGER, serie TEXT, numero TEXT, fecha TEXT, fechaanulacion TEXT)');
         $this->db->query('CREATE TABLE detventa (iddetventa INTEGER PRIMARY KEY, idventa INTEGER, idproducto INTEGER, cantidad NUMERIC)');
         $this->db->query('CREATE TABLE venta_combo_componentes (idcomponenteventa INTEGER PRIMARY KEY, iddetventa INTEGER, idproducto INTEGER, cantidad NUMERIC)');
-        $this->db->query('CREATE TABLE ordenes_servicio (idorden INTEGER PRIMARY KEY, idcliente INTEGER, idventa INTEGER, idservicio INTEGER, idtecnico INTEGER, titulo TEXT, direccion TEXT, fecha_inicio TEXT, fecha_fin TEXT, estado TEXT, cantidad_servicio NUMERIC)');
+        $this->db->query('CREATE TABLE ordenes_servicio (idorden INTEGER PRIMARY KEY, idcliente INTEGER, idventa INTEGER, idventa_cobro INTEGER, idservicio INTEGER, idtecnico INTEGER, idlocal INTEGER, idusuario_crea INTEGER, equipo TEXT, marca_modelo TEXT, serie TEXT, descripcion TEXT, titulo TEXT, direccion TEXT, fecha_inicio TEXT, fecha_fin TEXT, estado TEXT, cantidad_servicio NUMERIC)');
 
         $this->db->table('personas')->insert(['idpersona' => 1, 'nombres' => 'Ana', 'apellidos' => 'Cliente', 'razonsocial' => '', 'numerodoc' => '12345678']);
         $this->db->table('tecnicos')->insertBatch([
@@ -102,5 +102,56 @@ final class ServicioConsultaServiceTest extends CIUnitTestCase
         $servicios = $this->service->serviciosDeVenta(21);
         $this->assertSame(10, (int) $servicios[0]['idproducto']);
         $this->assertSame('2.00', $servicios[0]['pendiente']);
+    }
+
+    public function testBusquedaGlobalYPaginacionConFiltros(): void
+    {
+        $this->db->table('ordenes_servicio')->whereIn('idorden', [1, 3, 4])->update(['idlocal' => 2, 'serie' => 'SERIE-ABC']);
+        $resultado = $this->service->listar(['buscar' => 'SERIE-ABC', 'local' => 2, 'tecnico' => 1], 2, 1);
+        $this->assertSame(3, $resultado['total']);
+        $this->assertSame(3, $resultado['paginas']);
+        $this->assertSame([3], array_column($resultado['items'], 'idorden'));
+        $this->assertSame(0, $this->service->listar(['buscar' => 'SERIE-ABC', 'local' => 9])['total']);
+    }
+
+    public function testVentaDeCobroNoVuelveAGenerarOrdenes(): void
+    {
+        $this->db->table('ordenes_servicio')->where('idorden', 2)->update(['idventa_cobro' => 21]);
+        $this->assertNotContains(21, array_column($this->service->buscarVentas(''), 'id'));
+        $this->assertSame([], $this->service->serviciosDeVenta(21));
+    }
+
+    public function testAlcanceDeSeguridadAfectaListadoAgendaYResumen(): void
+    {
+        foreach ([
+            'CREATE TABLE usuarios (idusuario INTEGER, idrol INTEGER, estado INTEGER, idpersona INTEGER)',
+            'CREATE TABLE roles (idrol INTEGER PRIMARY KEY, rol TEXT)',
+            'CREATE TABLE permisos (idpermiso INTEGER, clave TEXT)',
+            'CREATE TABLE rol_permiso (idrol INTEGER, idpermiso INTEGER)',
+            'CREATE TABLE usuario_local (idusuario INTEGER, idlocal INTEGER)',
+        ] as $sql) $this->db->query($sql);
+        $this->db->table('roles')->insert(['idrol' => 1, 'rol' => 'Administrador']);
+        $this->db->table('usuarios')->insert(['idusuario' => 7, 'idrol' => 1, 'estado' => 1]);
+        $this->db->table('permisos')->insert(['idpermiso' => 1, 'clave' => 'servicios.ver']);
+        $this->db->table('rol_permiso')->insert(['idrol' => 1, 'idpermiso' => 1]);
+        $this->db->table('usuario_local')->insert(['idusuario' => 7, 'idlocal' => 2]);
+        $this->db->table('ordenes_servicio')->where('idorden', 1)->update(['idlocal' => 2]);
+        $this->db->table('ordenes_servicio')->where('idorden', 2)->update(['idlocal' => 3]);
+        $servicio = new ServicioConsultaService($this->db, 7);
+        $this->assertSame([1], array_column($servicio->listar()['items'], 'idorden'));
+        $this->assertSame([1], array_column($servicio->agenda(['desde' => '2026-11-01', 'hasta' => '2026-11-30'])['items'], 'idorden'));
+        $this->assertSame(0, $servicio->resumenPorEstado()['EN_PROCESO']);
+        $this->assertSame(0, $servicio->listar(['local' => 3])['total']);
+        // El mismo permiso/local no permite ampliar el alcance de una identidad técnica.
+        $this->db->table('roles')->where('idrol', 1)->update(['rol' => 'Operador']);
+        $this->db->table('usuarios')->where('idusuario', 7)->update(['idpersona' => 1]);
+        $this->db->table('tecnicos')->where('idtecnico', 2)->update(['idpersona' => 1]);
+        $this->db->table('ordenes_servicio')->where('idorden', 2)->update(['idlocal' => 2]);
+        $this->assertSame([2], array_column($servicio->listar()['items'], 'idorden'));
+        $this->assertSame([2], array_column($servicio->agenda(['desde' => '2026-11-01', 'hasta' => '2026-11-30'])['items'], 'idorden'));
+        $this->assertSame(0, $servicio->resumenPorEstado()['PROGRAMADO']);
+        $this->assertSame(0, $servicio->listar(['tecnico' => 1])['total']);
+        $this->db->table('usuarios')->where('idusuario', 7)->update(['estado' => 0]);
+        $this->assertSame(0, $servicio->listar()['total']);
     }
 }

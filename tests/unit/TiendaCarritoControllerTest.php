@@ -55,6 +55,7 @@ final class TiendaCarritoControllerTest extends CIUnitTestCase
         $this->assertTrue($datos['success']);
         $this->assertSame(['cantidad' => 1, 'total' => '361.50'], $datos['carrito']);
         $this->assertSame('<Router>', $datos['producto']['nombre']);
+        $this->assertNull($datos['producto']['imagen']);
         $this->assertSame(csrf_token(), $datos['csrf']['name']);
         $this->assertSame(csrf_hash(), $datos['csrf']['hash']);
         $this->assertSame([1 => '3.00'], session('tienda_carrito'));

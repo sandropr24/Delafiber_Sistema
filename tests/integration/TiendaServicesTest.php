@@ -18,9 +18,14 @@ final class TiendaServicesTest extends CIUnitTestCase
             'CREATE TABLE categorias (idcategoria INTEGER PRIMARY KEY, idcategoriapadre INTEGER, categoria TEXT, estado INTEGER DEFAULT 1)',
             'CREATE TABLE marcas (idmarca INTEGER PRIMARY KEY, marca TEXT)',
             'CREATE TABLE unidadesmedida (idunidad INTEGER PRIMARY KEY, abreviatura TEXT)',
-            'CREATE TABLE productos (idproducto INTEGER PRIMARY KEY, idcategoria INTEGER, idmarca INTEGER, idunidad INTEGER, tipo TEXT, nombre TEXT, descripcion TEXT, modelo TEXT, precioventa NUMERIC, preciocosto NUMERIC, imagen TEXT, garantiameses INTEGER, controlaserie INTEGER, estado INTEGER)',
+            'CREATE TABLE productos (idproducto INTEGER PRIMARY KEY, idcategoria INTEGER, idmarca INTEGER, idunidad INTEGER, tipo TEXT, nombre TEXT, descripcion TEXT, modelo TEXT, precioventa NUMERIC, preciocosto NUMERIC, imagen TEXT, garantiameses INTEGER, controlastock INTEGER DEFAULT 1, controlaserie INTEGER, estado INTEGER)',
+            'CREATE TABLE producto_imagenes (idproducto_imagen INTEGER PRIMARY KEY AUTOINCREMENT, idproducto INTEGER, imagen TEXT, orden INTEGER DEFAULT 0)',
+            'CREATE TABLE producto_especificaciones (idespecificacion INTEGER PRIMARY KEY AUTOINCREMENT, idproducto INTEGER, nombre TEXT, valor TEXT, orden INTEGER DEFAULT 0)',
             'CREATE TABLE locales (idlocal INTEGER PRIMARY KEY, nombrelocal TEXT, tipolocal TEXT)',
             'CREATE TABLE estadopedido (idestado INTEGER PRIMARY KEY, codigo TEXT, estado TEXT)',
+            'CREATE TABLE kardex (idkardex INTEGER PRIMARY KEY, idproducto INTEGER, idlocal INTEGER, stockactual NUMERIC)',
+            'CREATE TABLE reservas_stock (idreserva INTEGER PRIMARY KEY, idventa INTEGER, idkardex INTEGER, cantidad NUMERIC, estado TEXT)',
+            'CREATE TABLE combo_detalle (idcombo INTEGER, idproducto INTEGER, cantidad NUMERIC)',
             'CREATE TABLE personas (idpersona INTEGER PRIMARY KEY AUTOINCREMENT, tipopersona TEXT, nombres TEXT, apellidos TEXT, razonsocial TEXT, tipodoc TEXT, numerodoc TEXT, direccion TEXT, telefono TEXT, email TEXT, estado INTEGER)',
             'CREATE TABLE pedido (idpedido INTEGER PRIMARY KEY AUTOINCREMENT, tipopedido TEXT, idestado INTEGER, fecha TEXT, idlocal INTEGER, idusuario INTEGER, idpersona INTEGER, codigo TEXT, subtotal NUMERIC, descuento NUMERIC, total NUMERIC, tipodescuento TEXT, valordescuento NUMERIC, observaciones TEXT, request_token TEXT, updated_at TEXT, revision INTEGER)',
             'CREATE TABLE detpedido (iddetpedido INTEGER PRIMARY KEY AUTOINCREMENT, idpedido INTEGER, idproducto INTEGER, cantidad NUMERIC, preciounitario NUMERIC, nombre_snapshot TEXT, config_snapshot TEXT)',
@@ -33,11 +38,12 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->db->table('marcas')->insert(['idmarca' => 1, 'marca' => 'Marca']);
         $this->db->table('unidadesmedida')->insert(['idunidad' => 1, 'abreviatura' => 'UND']);
         $this->db->table('productos')->insertBatch([
-            ['idproducto' => 1, 'idcategoria' => 1, 'idmarca' => 1, 'idunidad' => 1, 'tipo' => 'PRODUCTO', 'nombre' => 'Router', 'descripcion' => 'Router empresarial', 'modelo' => 'R1', 'precioventa' => 120.50, 'preciocosto' => 50, 'imagen' => null, 'garantiameses' => 12, 'controlaserie' => 0, 'estado' => 1],
-            ['idproducto' => 2, 'idcategoria' => 1, 'idmarca' => null, 'idunidad' => 1, 'tipo' => 'SERVICIO', 'nombre' => 'Instalacion', 'descripcion' => '', 'modelo' => null, 'precioventa' => 80, 'preciocosto' => 10, 'imagen' => null, 'garantiameses' => 0, 'controlaserie' => 0, 'estado' => 0],
+            ['idproducto' => 1, 'idcategoria' => 1, 'idmarca' => 1, 'idunidad' => 1, 'tipo' => 'PRODUCTO', 'nombre' => 'Router', 'descripcion' => 'Router empresarial', 'modelo' => 'R1', 'precioventa' => 120.50, 'preciocosto' => 50, 'imagen' => null, 'garantiameses' => 12, 'controlastock' => 1, 'controlaserie' => 0, 'estado' => 1],
+            ['idproducto' => 2, 'idcategoria' => 1, 'idmarca' => null, 'idunidad' => 1, 'tipo' => 'SERVICIO', 'nombre' => 'Instalacion', 'descripcion' => '', 'modelo' => null, 'precioventa' => 80, 'preciocosto' => 10, 'imagen' => null, 'garantiameses' => 0, 'controlastock' => 0, 'controlaserie' => 0, 'estado' => 0],
         ]);
         $this->db->table('locales')->insert(['idlocal' => 1, 'nombrelocal' => 'Principal', 'tipolocal' => 'TIENDA']);
         $this->db->table('estadopedido')->insert(['idestado' => 1, 'codigo' => 'PENDIENTE', 'estado' => 'Pendiente']);
+        $this->db->table('kardex')->insert(['idkardex' => 1, 'idproducto' => 1, 'idlocal' => 1, 'stockactual' => 10]);
     }
 
     protected function tearDown(): void
@@ -53,6 +59,58 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->assertArrayNotHasKey('preciocosto', $resultado['items'][0]);
         $this->assertArrayNotHasKey('monedacosto', $resultado['items'][0]);
         $this->assertSame('UND', $resultado['items'][0]['unidad']);
+    }
+
+    public function testDetalleExponeGaleriaYEspecificacionesGuardadas(): void
+    {
+        $this->db->table('producto_imagenes')->insert([
+            'idproducto' => 1, 'imagen' => 'router-lateral.png', 'orden' => 1,
+        ]);
+        $this->db->table('producto_especificaciones')->insert([
+            'idproducto' => 1, 'nombre' => 'Bandas WiFi', 'valor' => '2.4 GHz y 5 GHz', 'orden' => 1,
+        ]);
+
+        $resultado = (new TiendaCatalogoService($this->db))->obtener(1);
+
+        $this->assertSame('router-lateral.png', $resultado['imagenes_adicionales'][0]['imagen']);
+        $this->assertSame('2.4 GHz y 5 GHz', $resultado['especificaciones'][0]['valor']);
+    }
+
+    public function testDetallePriorizaAlternativasDisponiblesDeLaCategoria(): void
+    {
+        $this->db->table('productos')->insertBatch([
+            [
+                'idproducto' => 3, 'idcategoria' => 1, 'idmarca' => 1, 'idunidad' => 1,
+                'tipo' => 'PRODUCTO', 'nombre' => 'Sin stock', 'precioventa' => 30,
+                'controlastock' => 1, 'estado' => 1,
+            ],
+            [
+                'idproducto' => 4, 'idcategoria' => 1, 'idmarca' => 1, 'idunidad' => 1,
+                'tipo' => 'PRODUCTO', 'nombre' => 'Disponible', 'precioventa' => 40,
+                'controlastock' => 0, 'estado' => 1,
+            ],
+        ]);
+
+        $resultado = (new TiendaCatalogoService($this->db))->obtener(1);
+
+        $this->assertSame([4], array_map('intval', array_column($resultado['relacionados'], 'idproducto')));
+        $this->assertFalse($resultado['relacionadosPorTipo']);
+    }
+
+    public function testDetalleBuscaProductosDelMismoTipoSiLaCategoriaNoTieneAlternativas(): void
+    {
+        $this->db->table('categorias')->insert(['idcategoria' => 2, 'categoria' => 'Accesorios']);
+        $this->db->table('productos')->insert([
+            'idproducto' => 3, 'idcategoria' => 2, 'idmarca' => 1, 'idunidad' => 1,
+            'tipo' => 'PRODUCTO', 'nombre' => 'Access point', 'descripcion' => 'Equipo WiFi',
+            'modelo' => 'AP1', 'precioventa' => 90, 'preciocosto' => 40, 'imagen' => null,
+            'garantiameses' => 12, 'controlastock' => 0, 'controlaserie' => 0, 'estado' => 1,
+        ]);
+
+        $resultado = (new TiendaCatalogoService($this->db))->obtener(1);
+
+        $this->assertSame([3], array_map('intval', array_column($resultado['relacionados'], 'idproducto')));
+        $this->assertTrue($resultado['relacionadosPorTipo']);
     }
 
     public function testCategoriaPrincipalIncluyeProductosDeSusSubcategorias(): void
@@ -81,7 +139,7 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->assertSame([2], (new TiendaCarritoService($this->db))->resolver([2 => 1])['no_disponibles']);
     }
 
-    public function testPedidoWebQuedaPendienteSinUsuarioYGuardaSoloHashDelToken(): void
+    public function testPedidoWebValidaStockYGuardaSoloHashDelToken(): void
     {
         $transportador = new class implements PedidoCorreoTransportador {
             public array $mensajes = [];
@@ -100,11 +158,29 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->assertNull($cabecera['idusuario']);
         $this->assertNull($cabecera['idpersona']);
         $this->assertSame('TIENDA_WEB', $cabecera['tipopedido']);
+        $this->assertSame(1, (int) $cabecera['idestado']);
         $this->assertSame('241', (string) $cabecera['total']);
         $this->assertSame(hash('sha256', $pedido['token']), $web['token_seguimiento_hash']);
         $this->assertNotSame($pedido['token'], $web['token_seguimiento_hash']);
         $this->assertTrue($pedido['correo_enviado']);
         $this->assertCount(1, $transportador->mensajes);
         $this->assertStringContainsString('/seguimiento/' . $pedido['token'], $transportador->mensajes[0]['mensaje']);
+    }
+
+    public function testPedidoWebRechazaCantidadSuperiorAlStockDisponible(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Stock disponible insuficiente');
+
+        (new PedidoWebService($this->db))->crear([
+            'request_token' => str_repeat('b', 64),
+            'modalidad' => 'RECOJO',
+            'nombre' => 'Ana Cliente',
+            'email' => 'ana@example.com',
+            'telefono' => '999 999 999',
+            'tipodoc' => 'DNI',
+            'numerodoc' => '12345678',
+            'direccion' => '',
+        ], [1 => '11']);
     }
 }

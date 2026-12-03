@@ -65,7 +65,10 @@ final class TiendaCatalogoViewsTest extends CIUnitTestCase
         $this->assertStringContainsString('name="csrf_test_name"', $html);
         $this->assertStringContainsString('data-cart-add', $html);
         $this->assertStringContainsString('data-cart-count', $html);
+        $this->assertStringContainsString('data-cart-toggle', $html);
         $this->assertStringContainsString('data-cart-feedback hidden', $html);
+        $this->assertStringContainsString('data-cart-backdrop hidden', $html);
+        $this->assertStringContainsString('data-cart-product-image', $html);
         $this->assertStringContainsString('Seguir comprando', $html);
         $this->assertStringContainsString('Ver carrito', $html);
         $this->assertStringContainsString('tienda-carrito.js', $html);
@@ -80,10 +83,18 @@ final class TiendaCatalogoViewsTest extends CIUnitTestCase
         ], ['saveData' => false]);
         $this->assertStringContainsString('Catálogo de soluciones', $html);
         $this->assertStringContainsString('class="campaign-hero"', $html);
+        $this->assertStringContainsString('banner-rosa-720.webp', $html);
+        $this->assertStringContainsString('fetchpriority="high"', $html);
         $this->assertStringContainsString('name="precio_min"', $html);
         $this->assertStringContainsString('name="marca"', $html);
         $this->assertStringContainsString('No encontramos coincidencias', $html);
         $this->assertStringNotContainsString('Productos destacados', $html);
+    }
+
+    public function testLayoutPrivadoIncluyeDirectivaNoIndex(): void
+    {
+        $html = view('tienda/login', $this->layout() + ['noIndex' => true], ['saveData' => false]);
+        $this->assertStringContainsString('<meta name="robots" content="noindex, nofollow, noarchive">', $html);
     }
 
     public function testDetalleEscapaDatosYUsaLaFotoExistenteSinAnunciarStockReal(): void
@@ -93,6 +104,7 @@ final class TiendaCatalogoViewsTest extends CIUnitTestCase
         $this->assertStringContainsString('id="imagen-producto"', $html);
         $this->assertStringContainsString('Disponibilidad por confirmar', $html);
         $this->assertStringContainsString('Entrega a domicilio sin costo', $html);
+        $this->assertStringContainsString('<details class="purchase-conditions">', $html);
         $this->assertStringContainsString('&lt;script&gt;', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringNotContainsString('¿Qué incluye este combo?', $html);
@@ -117,6 +129,37 @@ final class TiendaCatalogoViewsTest extends CIUnitTestCase
         $this->assertStringNotContainsString('99 meses', $html);
         $this->assertStringNotContainsString('data-image-zoom', $html);
         $this->assertStringContainsString('Imagen no disponible', $html);
+    }
+
+    public function testCondicionesDeEntregaComienzanColapsadas(): void
+    {
+        $html = view('tienda/detalle', $this->layout() + [
+            'producto' => $this->producto(),
+            'componentes' => [],
+        ], ['saveData' => false]);
+
+        $this->assertStringContainsString('<details class="purchase-conditions">', $html);
+        $this->assertStringNotContainsString('<details class="purchase-conditions" open>', $html);
+    }
+
+    public function testDetalleMuestraGaleriaYEspecificacionesSinPerderEscape(): void
+    {
+        $html = view('tienda/detalle', $this->layout() + [
+            'producto' => $this->producto([
+                'imagenes_adicionales' => [
+                    ['idproducto_imagen' => 1, 'imagen' => 'router-lateral.png', 'orden' => 1],
+                ],
+                'especificaciones' => [
+                    ['nombre' => 'Velocidad', 'valor' => '<AC1200>'],
+                ],
+            ]),
+            'componentes' => [],
+        ], ['saveData' => false]);
+
+        $this->assertStringContainsString('data-gallery-image', $html);
+        $this->assertStringContainsString('Especificaciones técnicas', $html);
+        $this->assertStringContainsString('&lt;AC1200&gt;', $html);
+        $this->assertStringNotContainsString('<AC1200>', $html);
     }
 
     public function testCableAdmiteDecimalesYServicioNoPrometeGarantiaDeEquipo(): void

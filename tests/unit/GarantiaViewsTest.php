@@ -99,5 +99,19 @@ final class GarantiaViewsTest extends CIUnitTestCase
         $this->assertStringContainsString('name="estado_actual" value="RECIBIDO"', $html);
         $this->assertStringContainsString('csrf_test_name', $html);
         $this->assertStringNotContainsString('<option value="ENTREGADO_CLIENTE"', $html);
+        $datos += ['hayOrdenTecnica' => false, 'ordenesTecnicas' => [], 'puedeAprobarTrabajo' => true];
+        $html = view('garantias/detalles', $datos, ['saveData' => false]);
+        $this->assertStringContainsString('admin/garantias/aprobar-trabajo-tecnico/1', $html);
+        $this->assertStringContainsString('name="aprobar_trabajo"', $html);
+        $this->assertStringContainsString('name="observacion_trabajo"', $html);
+        $datos['hayOrdenTecnica'] = true;
+        $datos['ordenesTecnicas'] = [['idorden' => 6, 'estado' => 'CANCELADO']];
+        $html = view('garantias/detalles', $datos, ['saveData' => false]);
+        $this->assertStringContainsString('admin/servicios/detalles/6', $html);
+        $this->assertStringNotContainsString('admin/garantias/aprobar-trabajo-tecnico/1', $html);
+        $datos['ordenesTecnicas'] = [];
+        $html = view('garantias/detalles', $datos, ['saveData' => false]);
+        $this->assertStringContainsString('no tiene acceso', $html);
+        $this->assertStringNotContainsString('admin/servicios/detalles/6', $html);
     }
 }

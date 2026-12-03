@@ -57,6 +57,14 @@ final class TiendaCarritoAgregarTest extends CIUnitTestCase
         $this->assertSame(2, $resultado['resumen']['cantidad']);
     }
 
+    public function testCantidadSeMuestraEnteraParaUnidadesYConDosDecimalesParaMetros(): void
+    {
+        $this->assertSame('1', TiendaCarritoService::formatearCantidad('1.00', 'UND'));
+        $this->assertSame('1', TiendaCarritoService::formatearCantidad('1.00', 'unidad'));
+        $this->assertSame('1.50', TiendaCarritoService::formatearCantidad('1.50', 'M'));
+        $this->assertSame('2.00', TiendaCarritoService::formatearCantidad('2.00', 'METROS'));
+    }
+
     public function testRetiraSoloLosArticulosNoDisponiblesTrasUnAgregadoValido(): void
     {
         $resultado = $this->servicio()->agregar([99 => '1.00'], 3, '1');

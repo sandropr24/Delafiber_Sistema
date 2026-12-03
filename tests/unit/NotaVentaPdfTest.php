@@ -54,6 +54,21 @@ final class NotaVentaPdfTest extends CIUnitTestCase
         $this->assertStringContainsString('Este documento no sustituye una boleta o factura.', $html);
     }
 
+    public function testMuestraCantidadesEnterasParaUnidadesYDecimalesParaMetros(): void
+    {
+        $datos = $this->datosNota();
+        $datos['detalles'] = [
+            ['producto' => 'Impresora', 'cantidad' => 3, 'precioventa' => 100, 'unidad' => 'UND'],
+            ['producto' => 'Cable', 'cantidad' => 1.5, 'precioventa' => 10, 'unidad' => 'M'],
+        ];
+
+        $html = $this->renderizar($datos);
+
+        $this->assertStringContainsString('<td class="derecha cifra">3</td>', $html);
+        $this->assertStringContainsString('<td class="derecha cifra">1.50</td>', $html);
+        $this->assertStringNotContainsString('<td class="derecha cifra">3.00</td>', $html);
+    }
+
     public function testConservaLosImportesRegistradosYElDescuento(): void
     {
         $datos = $this->datosNota();

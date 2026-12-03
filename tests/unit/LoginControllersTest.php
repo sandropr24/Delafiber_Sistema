@@ -54,17 +54,17 @@ final class LoginControllersTest extends CIUnitTestCase
         }
     }
 
-    public function testCuentaPendienteNoIniciaSesionAunqueLaClaveCoincida(): void
+    public function testCuentaInactivaNoIniciaSesionAunqueLaClaveCoincida(): void
     {
         $intentos = $this->getMockBuilder(LoginAttemptService::class)->disableOriginalConstructor()->onlyMethods(['intentar'])->getMock();
-        $intentos->expects($this->once())->method('intentar')->with('cliente', 'a@example.com', '192.0.2.1', '', LoginAttemptService::DUMMY_HASH, true)->willReturn(LoginAttemptService::OK);
+        $intentos->expects($this->once())->method('intentar')->with('cliente', 'a@example.com', '192.0.2.1', '', LoginAttemptService::DUMMY_HASH, false)->willReturn(LoginAttemptService::INVALIDO);
         $controller = $this->getMockBuilder(TiendaController::class)->onlyMethods(['cuentaLogin', 'intentosLogin'])->getMock();
         $controller->method('cuentaLogin')->willReturn(['idcliente_cuenta' => 1, 'email' => 'a@example.com', 'activo' => 0, 'email_verificado_en' => null, 'verificacion_token_hash' => str_repeat('a', 64), 'clave_hash' => LoginAttemptService::DUMMY_HASH]);
         $controller->method('intentosLogin')->willReturn($intentos);
         $controller->initController($this->request(['email' => 'A@example.com', 'clave' => '']), service('response'), service('logger'));
         $controller->autenticar();
         $this->assertFalse(session()->has('cliente_web'));
-        $this->assertStringContainsString('verificar tu correo', session()->getFlashdata('error'));
+        $this->assertSame('Correo o clave incorrectos.', session()->getFlashdata('error'));
         $this->assertFalse(session()->has('_ci_old_input'));
     }
 }
