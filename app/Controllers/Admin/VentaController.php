@@ -41,7 +41,26 @@ class VentaController extends BaseController
             return redirect()->to(base_url($preparacion['redirect']))->with('error', $preparacion['error']);
         }
 
-        return view('ventas/crear', $preparacion['data']);
+        $data = $preparacion['data'];
+
+        // Preselección automática: local del usuario (ya viene en localInicial desde el servicio),
+        // si no hay local inicial toma el primero disponible.
+        if (empty($data['localInicial']) && !empty($data['locales'])) {
+            $data['localInicial'] = $data['locales'][0]['idlocal'] ?? null;
+        }
+
+        // Preselección de línea y canal por defecto (primer elemento si no viene de pedido/cotización)
+        if (empty($data['lineaInicial']) && !empty($data['lineas'])) {
+            $data['lineaInicial'] = $data['lineas'][0]['idlinea'] ?? null;
+        }
+        if (empty($data['canalInicial']) && !empty($data['canales'])) {
+            $data['canalInicial'] = $data['canales'][0]['idcanal'] ?? null;
+        }
+
+        // clienteInicial: si no viene un cliente específico, usa el Público General
+        // (clienteInicial ya lo resuelve el servicio; no lo sobreescribimos para no romper pedidos/cotizaciones)
+
+        return view('ventas/crear', $data);
     }
 
     public function guardar()

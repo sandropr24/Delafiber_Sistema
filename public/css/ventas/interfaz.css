@@ -982,3 +982,555 @@
     transition: none !important;
   }
 }
+
+/* Punto de venta: área operativa y panel de cobro persistente. */
+.df-ventas.df-venta {
+  --pos-panel: 430px;
+  max-width: 1540px;
+}
+.df-ventas.df-venta .df-venta-grid {
+  grid-template-columns: minmax(0, 1fr) var(--pos-panel);
+  gap: 18px;
+}
+.df-ventas.df-venta .venta-principal {
+  gap: 14px;
+}
+.df-ventas.df-venta .venta-principal > .card {
+  border-left: 3px solid #ded3e8 !important;
+}
+.df-ventas.df-venta .venta-principal > .venta-catalogo {
+  border-left-color: var(--ventas-morado) !important;
+}
+.df-ventas.df-venta .venta-cobro {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  max-height: calc(100vh - 92px);
+  max-height: calc(100dvh - 92px);
+  flex-direction: column;
+  gap: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 1px 5px 18px 1px;
+  scrollbar-color: #c9bfd2 transparent;
+  scrollbar-width: thin;
+}
+.df-ventas.df-venta .venta-cobro > .card {
+  flex: 0 0 auto;
+  margin: 0 !important;
+}
+.df-ventas.df-venta .venta-cobro .card-header {
+  padding: 13px 15px !important;
+}
+.df-ventas.df-venta .venta-cobro .card-body {
+  padding: 14px 15px !important;
+}
+.df-ventas.df-venta .venta-cobro .ventas-section-header {
+  gap: 9px;
+}
+.df-ventas.df-venta .venta-cobro .ventas-section-header h2 {
+  font-size: 0.84rem;
+}
+.df-ventas.df-venta .venta-cobro .ventas-section-header p {
+  font-size: 0.67rem;
+}
+.df-ventas.df-venta .venta-cobro .ventas-paso,
+.df-ventas.df-venta .venta-cobro .ventas-resumen-icono {
+  flex-basis: 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.df-ventas.df-venta .venta-cobro .form-label {
+  margin-bottom: 5px;
+  font-size: 0.72rem;
+}
+.df-ventas.df-venta .venta-cobro .form-control,
+.df-ventas.df-venta .venta-cobro .form-select {
+  min-height: 39px;
+  padding-block: 8px;
+  font-size: 0.78rem;
+}
+.df-ventas.df-venta .venta-entrega-nota {
+  margin: 9px 0 0;
+  color: var(--ventas-muted);
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+.df-ventas.df-venta .ventas-opcional {
+  color: var(--ventas-muted);
+  font-size: 0.65rem;
+  font-weight: 400;
+}
+.df-ventas.df-venta #camposEntrega:not(.d-none) {
+  margin-top: 12px;
+  gap: 10px;
+}
+.df-ventas.df-venta #camposEntrega > div:first-child,
+.df-ventas.df-venta #camposEntrega > div:nth-child(2) {
+  grid-column: 1 / -1;
+}
+
+.df-ventas.df-venta .venta-pago .card-body > .row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.df-ventas.df-venta .venta-pago .card-body > .row > div {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.df-ventas.df-venta .venta-pago .row > div:has(> #btnAgregarPago) {
+  grid-column: auto !important;
+  align-self: end;
+}
+.df-ventas.df-venta .venta-pago .row:has(#formaPago) > div,
+.df-ventas.df-venta .venta-pago .row > div:has(> #selectTipoPago),
+.df-ventas.df-venta .venta-pago .row > #campoReferenciaPago,
+.df-ventas.df-venta .venta-pago .row > #campoRecibidoPago,
+.df-ventas.df-venta .venta-pago .row > .col-12:not(:has(> #btnAgregarPago)) {
+  grid-column: 1 / -1;
+}
+.df-ventas.df-venta .venta-pago #planCuotas .row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.df-ventas.df-venta .venta-pago #planCuotas .row > div {
+  grid-column: auto;
+}
+.df-ventas.df-venta .venta-plan-cuotas {
+  padding: 13px;
+}
+.df-ventas.df-venta .venta-pago .form-check-label {
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.df-ventas.df-venta .venta-pago #selectCaja + .small,
+.df-ventas.df-venta .venta-pago #avisoCajaVenta,
+.df-ventas.df-venta .venta-pago .card-body > p.small {
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+.df-ventas.df-venta .venta-pagos-rapidos {
+  gap: 5px;
+}
+.df-ventas.df-venta .venta-pagos-rapidos .btn {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 6px 7px;
+  font-size: 0.68rem;
+}
+.df-ventas.df-venta #tablaPagos td,
+.df-ventas.df-venta #tablaPagos th {
+  padding: 9px 7px !important;
+}
+
+.df-ventas.df-venta .resumen-venta {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border: 1px solid #d9cce4 !important;
+  box-shadow: 0 16px 38px rgb(39 12 62 / 14%) !important;
+}
+.df-ventas.df-venta .resumen-venta .card-header {
+  background: linear-gradient(100deg, #fbf8fd, #fff) !important;
+}
+.df-ventas.df-venta .resumen-venta .card-body {
+  padding: 13px 15px 15px !important;
+}
+.df-ventas.df-venta .ventas-resumen-datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.df-ventas.df-venta .ventas-resumen-datos > div + div {
+  margin-top: 0;
+}
+.df-ventas.df-venta .ventas-resumen-datos dt {
+  margin-bottom: 2px;
+  font-size: 0.61rem;
+}
+.df-ventas.df-venta .ventas-resumen-datos dd {
+  overflow: hidden;
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-ventas.df-venta .resumen-venta .ventas-separador {
+  margin: 10px 0;
+}
+.df-ventas.df-venta .resumen-venta .card-body > .d-flex {
+  margin-bottom: 7px !important;
+}
+.df-ventas.df-venta .resumen-venta .ventas-total-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 10px 0;
+  padding: 11px 13px;
+}
+.df-ventas.df-venta .resumen-venta .ventas-total-panel > strong {
+  font-size: 1.65rem;
+}
+.df-ventas.df-venta .resumen-venta .ventas-total-panel > small {
+  grid-column: 1 / -1;
+}
+.df-ventas.df-venta .resumen-venta .venta-vuelto {
+  margin-bottom: 9px !important;
+  padding: 8px 10px !important;
+}
+.df-ventas.df-venta .resumen-venta #estadoCobro {
+  max-height: 3.4em;
+  overflow-y: auto;
+  margin-bottom: 9px;
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+.df-ventas.df-venta #btnConfirmarVenta {
+  min-height: 48px;
+  border-radius: 9px;
+  font-size: 0.79rem;
+}
+.df-ventas.df-venta .venta-cobro > .ventas-nota-lateral {
+  display: none;
+}
+
+.df-ventas.df-venta .venta-cliente .card-header,
+.df-ventas.df-venta .venta-catalogo .card-header {
+  padding: 14px 18px !important;
+}
+.df-ventas.df-venta .venta-cliente .card-body,
+.df-ventas.df-venta .venta-catalogo .card-body {
+  padding: 17px 18px !important;
+}
+.df-ventas.df-venta .venta-cliente .form-label,
+.df-ventas.df-venta .venta-catalogo .form-label {
+  font-size: 0.77rem;
+}
+.df-ventas.df-venta .venta-catalogo #buscarArticulo {
+  min-height: 46px;
+  font-size: 0.86rem;
+}
+.df-ventas.df-venta .venta-catalogo #disponibilidadArticulo {
+  border-left: 3px solid #8f78a3;
+}
+.df-ventas.df-venta .ventas-tabla-wrap {
+  max-height: min(48vh, 520px);
+  overflow: auto;
+}
+.df-ventas.df-venta #tablaDetalle thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.df-ventas.df-venta #tablaDetalle th {
+  background: #f7f6fa;
+}
+.df-ventas.df-venta #tablaDetalle td {
+  font-size: 0.82rem;
+}
+
+@media (max-width: 1199.98px) {
+  .df-ventas.df-venta .venta-cobro {
+    position: static;
+    display: grid;
+    max-height: none;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+    overflow: visible;
+    padding: 0;
+  }
+  .df-ventas.df-venta .resumen-venta {
+    position: static;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .df-ventas.df-venta .venta-cobro {
+    display: flex;
+  }
+  .df-ventas.df-venta .ventas-resumen-datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .df-ventas.df-venta .ventas-resumen-datos dd {
+    white-space: normal;
+  }
+  .df-ventas.df-venta .venta-pago .card-body > .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .df-ventas.df-venta .venta-pago .card-body > .row > div {
+    grid-column: auto !important;
+  }
+  .df-ventas.df-venta .ventas-tabla-wrap {
+    max-height: none;
+  }
+  .df-ventas.df-venta #tablaDetalle {
+    min-width: 0;
+  }
+  .df-ventas.df-venta #tablaDetalle thead {
+    display: none;
+  }
+  .df-ventas.df-venta #tablaDetalle tbody,
+  .df-ventas.df-venta #tablaDetalle tr,
+  .df-ventas.df-venta #tablaDetalle td {
+    display: block;
+    width: 100%;
+  }
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 15px;
+    border-bottom: 1px solid #e9e8ef;
+  }
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) td {
+    padding: 0 !important;
+    border: 0;
+    text-align: left !important;
+  }
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) td:first-child,
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) td:last-child {
+    grid-column: 1 / -1;
+  }
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 5px;
+    color: var(--ventas-muted);
+    font-size: 0.62rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .df-ventas.df-venta #tablaDetalle .input-cantidad,
+  .df-ventas.df-venta #tablaDetalle .input-precio {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  .df-ventas.df-venta #tablaDetalle .lbl-subtotal {
+    align-self: end;
+    padding-bottom: 8px !important;
+    font-size: 1rem;
+  }
+  .df-ventas.df-venta #tablaDetalle .btn-eliminar-fila {
+    width: 100%;
+    min-height: 38px;
+    border: 1px solid #f0dce2 !important;
+    background: #fff5f7;
+  }
+}
+
+/* Vista clásica refinada: conserva el flujo vertical y mejora su lectura. */
+.df-ventas.df-venta {
+  --pos-panel: 290px;
+  max-width: 100%;
+}
+.df-ventas.df-venta .df-venta-grid {
+  grid-template-columns: minmax(0, 1fr) var(--pos-panel);
+  gap: 22px;
+}
+.df-ventas.df-venta .venta-principal {
+  gap: 22px;
+}
+.df-ventas.df-venta .venta-principal > .card {
+  border-left: 1px solid var(--ventas-borde) !important;
+}
+.df-ventas.df-venta .venta-cobro {
+  position: sticky;
+  top: 86px;
+  display: block;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+.df-ventas.df-venta .venta-cobro > .card {
+  margin: 0 !important;
+}
+.df-ventas.df-venta .venta-cliente .card-header,
+.df-ventas.df-venta .venta-catalogo .card-header,
+.df-ventas.df-venta .venta-principal .venta-entrega .card-header,
+.df-ventas.df-venta .venta-principal .venta-pago .card-header {
+  padding: 18px 22px !important;
+}
+.df-ventas.df-venta .venta-cliente .card-body,
+.df-ventas.df-venta .venta-catalogo .card-body,
+.df-ventas.df-venta .venta-principal .venta-entrega .card-body,
+.df-ventas.df-venta .venta-principal .venta-pago .card-body {
+  padding: 22px !important;
+}
+.df-ventas.df-venta .venta-principal .venta-entrega .ventas-section-header h2,
+.df-ventas.df-venta .venta-principal .venta-pago .ventas-section-header h2 {
+  font-size: 0.91rem;
+}
+.df-ventas.df-venta .venta-principal .venta-entrega .ventas-section-header p,
+.df-ventas.df-venta .venta-principal .venta-pago .ventas-section-header p {
+  font-size: 0.74rem;
+}
+.df-ventas.df-venta .venta-principal .venta-entrega .form-label,
+.df-ventas.df-venta .venta-principal .venta-pago .form-label {
+  margin-bottom: 7px;
+  font-size: 0.75rem;
+}
+.df-ventas.df-venta .venta-principal .venta-entrega .form-control,
+.df-ventas.df-venta .venta-principal .venta-entrega .form-select,
+.df-ventas.df-venta .venta-principal .venta-pago .form-control,
+.df-ventas.df-venta .venta-principal .venta-pago .form-select {
+  min-height: 41px;
+  padding: 9px 11px;
+  font-size: 0.82rem;
+}
+.df-ventas.df-venta .venta-principal .venta-pago .card-body > .row {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.df-ventas.df-venta .venta-principal .venta-pago .row:has(#formaPago) > div,
+.df-ventas.df-venta .venta-principal .venta-pago .row > div:has(> #selectTipoPago) {
+  grid-column: auto;
+}
+.df-ventas.df-venta .venta-principal .venta-pago #planCuotas .row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.df-ventas.df-venta .venta-principal .venta-pago #planCuotas .row > div {
+  grid-column: auto;
+}
+.df-ventas.df-venta .venta-principal #camposEntrega:not(.d-none) {
+  margin-top: 15px;
+  gap: 15px;
+}
+.df-ventas.df-venta .venta-principal #camposEntrega > div:first-child,
+.df-ventas.df-venta .venta-principal #camposEntrega > div:nth-child(2) {
+  grid-column: auto;
+}
+.df-ventas.df-venta .venta-principal .venta-entrega-nota {
+  margin-top: 11px;
+  font-size: 0.71rem;
+}
+.df-ventas.df-venta .ventas-tabla-wrap {
+  max-height: none;
+}
+.df-ventas.df-venta .resumen-venta {
+  position: static;
+  border: 1px solid var(--ventas-borde) !important;
+  box-shadow: 0 3px 12px rgb(29 15 49 / 4%) !important;
+}
+.df-ventas.df-venta .resumen-venta .card-header {
+  padding: 18px 20px !important;
+  background: #fff !important;
+}
+.df-ventas.df-venta .resumen-venta .card-body {
+  padding: 20px !important;
+}
+.df-ventas.df-venta .ventas-resumen-datos {
+  display: block;
+}
+.df-ventas.df-venta .ventas-resumen-datos > div + div {
+  margin-top: 15px;
+}
+.df-ventas.df-venta .ventas-resumen-datos dt {
+  margin-bottom: 5px;
+  font-size: 0.69rem;
+}
+.df-ventas.df-venta .ventas-resumen-datos dd {
+  overflow: visible;
+  font-size: 0.8rem;
+  text-overflow: clip;
+  white-space: normal;
+}
+.df-ventas.df-venta .resumen-venta .ventas-separador {
+  margin: 20px 0;
+}
+.df-ventas.df-venta .resumen-venta .card-body > .d-flex {
+  margin-bottom: 16px !important;
+}
+.df-ventas.df-venta .resumen-venta .ventas-total-panel {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 20px 0;
+  padding: 18px;
+}
+.df-ventas.df-venta .resumen-venta .ventas-total-panel > strong {
+  font-size: 1.75rem;
+}
+.df-ventas.df-venta .resumen-venta .ventas-total-panel > small {
+  grid-column: auto;
+}
+.df-ventas.df-venta .resumen-venta .venta-vuelto {
+  margin-bottom: 16px !important;
+  padding: 12px !important;
+}
+.df-ventas.df-venta .resumen-venta #estadoCobro {
+  max-height: none;
+  overflow: visible;
+  margin-bottom: 14px;
+  font-size: 0.7rem;
+}
+.df-ventas.df-venta .venta-cobro > .ventas-nota-lateral {
+  display: flex;
+}
+
+@media (max-width: 1199.98px) {
+  .df-ventas.df-venta .df-venta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .df-ventas.df-venta .venta-cobro {
+    position: static;
+    display: block;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .df-ventas.df-venta #tablaDetalle {
+    min-width: 540px;
+  }
+  .df-ventas.df-venta #tablaDetalle thead {
+    display: table-header-group;
+  }
+  .df-ventas.df-venta #tablaDetalle tbody {
+    display: table-row-group;
+  }
+  .df-ventas.df-venta #tablaDetalle tr,
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) {
+    display: table-row;
+    padding: 0;
+    border: 0;
+  }
+  .df-ventas.df-venta #tablaDetalle td,
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) td {
+    display: table-cell;
+    width: auto;
+    padding: 15px 12px !important;
+    border-bottom: 1px solid #eeedf3;
+  }
+  .df-ventas.df-venta #tablaDetalle tr:not(#filaVacia) td:not(:first-child)::before {
+    display: none;
+  }
+  .df-ventas.df-venta #tablaDetalle .input-cantidad,
+  .df-ventas.df-venta #tablaDetalle .input-precio {
+    width: auto;
+  }
+  .df-ventas.df-venta #tablaDetalle .input-cantidad {
+    max-width: 96px;
+  }
+  .df-ventas.df-venta #tablaDetalle .input-precio {
+    max-width: 105px;
+  }
+  .df-ventas.df-venta #tablaDetalle .lbl-subtotal {
+    padding: 15px 12px !important;
+    font-size: 0.82rem;
+  }
+  .df-ventas.df-venta #tablaDetalle .btn-eliminar-fila {
+    width: auto;
+    min-height: 0;
+    border: 0 !important;
+    background: transparent;
+  }
+  .df-ventas.df-venta .venta-principal .venta-pago #planCuotas .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

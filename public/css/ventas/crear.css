@@ -1062,3 +1062,229 @@ SECCIÓN: CLIENTE Y AUTOCOMPLETADO
   border-radius: 12px;
   background: linear-gradient(135deg, #faf7fc, #fff);
 }
+
+/* =====================================================================
+   BARRA SUPERIOR COMPACTA (datos_venta refactorizado)
+   ===================================================================== */
+.df-venta .venta-cliente--barra .card-body {
+  padding: 8px 14px !important;
+}
+
+.df-venta .venta-barra-superior {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.df-venta .venta-barra-grupo {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+.df-venta .venta-barra-cliente {
+  flex: 2 1 220px;
+}
+
+.df-venta .venta-barra-superior .form-label {
+  font-size: .64rem;
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+
+/* Altura uniforme 38px para todos los controles de la barra */
+.df-venta .venta-barra-superior .form-select,
+.df-venta .venta-barra-superior .form-control {
+  height: 38px;
+  min-height: 38px;
+  padding: 5px 9px;
+  font-size: .78rem;
+}
+
+/* input-group limpio: sin flex-wrap, misma altura para input y botones */
+.df-venta .venta-barra-superior .venta-cliente-busqueda {
+  flex-wrap: nowrap;
+  height: 38px;
+}
+
+/* Todos los hijos del input-group tienen altura fija 38px */
+.df-venta .venta-barra-superior .venta-cliente-busqueda > *,
+.df-venta .venta-barra-superior .venta-cliente-busqueda .venta-autocomplete,
+.df-venta .venta-barra-superior .venta-cliente-busqueda #buscarClienteVenta {
+  height: 38px;
+  min-height: 38px;
+}
+
+/* Botones laterales: misma altura, bordes continuos con el input-group */
+.df-venta .venta-barra-superior .venta-cliente-busqueda .btn {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: .85rem;
+  border-radius: 0 9px 9px 0;
+  margin-left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Ocultar #btnPublicoGeneral sin quitarlo del DOM */
+.df-venta .venta-barra-superior .venta-cliente-busqueda #btnPublicoGeneral {
+  display: none !important;
+}
+
+/* El input de búsqueda queda redondeado solo a la izquierda */
+.df-venta .venta-barra-superior #buscarClienteVenta {
+  border-radius: 9px 0 0 9px !important;
+  margin: 0 !important;
+}
+
+/* Botones fuera del input-group (si quedan sueltos) */
+.df-venta .venta-barra-superior .btn {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 10px;
+  font-size: .72rem;
+}
+
+/* El botón Público General: mismo ancho, sin override de align-self */
+.df-venta .venta-barra-superior .venta-publico-general {
+  font-size: .68rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .df-venta .venta-barra-superior {
+    flex-direction: column;
+  }
+  .df-venta .venta-barra-grupo {
+    flex: 1 1 100%;
+  }
+}
+
+/* =====================================================================
+   ENTREGA INLINE EN RESUMEN
+   ===================================================================== */
+/* Fix 3: fondo claro en resumen → textos oscuros */
+.df-venta .venta-entrega-inline .form-label {
+  font-size: .68rem;
+  margin-bottom: 4px;
+  color: #334155 !important;
+  font-weight: 600;
+}
+
+.df-venta .venta-entrega-inline .form-select,
+.df-venta .venta-entrega-inline .form-control {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: .76rem;
+  background-color: #f8f7fa;
+  border-color: #e4e0ea;
+  color: #0f172a;
+}
+
+.df-venta .venta-entrega-inline .form-select:focus,
+.df-venta .venta-entrega-inline .form-control:focus {
+  border-color: #b9a8c9;
+  box-shadow: 0 0 0 3px #6d3e9310;
+}
+
+.df-venta .venta-entrega-inline select option {
+  background: #fff;
+  color: #0f172a;
+}
+
+.df-venta .venta-entrega-inline ::placeholder {
+  color: #94a3b8;
+  font-size: .73rem;
+}
+
+/* =====================================================================
+   MÉTODOS DE PAGO — FILA SUPERIOR COMPACTA
+   ===================================================================== */
+.df-venta .venta-pago-fila-top {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.df-venta .venta-pago-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: .72rem;
+  padding-bottom: 2px;
+}
+
+/* Fix 4: label checkbox legible sobre fondo oscuro de la tarjeta pago */
+.df-venta .venta-pago-checks .form-check-label {
+  font-size: .72rem;
+  color: #f0e8f8 !important;
+  font-weight: 500;
+}
+
+@media (max-width: 860px) {
+  .df-venta .venta-pago-fila-top {
+    grid-template-columns: 1fr 1fr;
+  }
+  .df-venta .venta-pago-checks {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 540px) {
+  .df-venta .venta-pago-fila-top {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =====================================================================
+   SOBRESCRITURA DE TIPOGRAFÍA Y CONTRASTE (mayor especificidad que interfaz.css)
+   ===================================================================== */
+.df-ventas.df-venta #formVenta .form-label,
+.df-ventas.df-venta .venta-barra-superior .form-label {
+  font-size: 0.85rem !important;
+}
+
+.df-ventas.df-venta .ventas-section-header p,
+.df-ventas.df-venta .text-muted,
+.df-ventas.df-venta .ventas-texto-secundario,
+.df-ventas.df-venta .resumen-venta .small,
+.df-ventas.df-venta .venta-pago .small {
+  font-size: 0.85rem !important;
+}
+
+.df-ventas.df-venta .table th,
+.df-ventas.df-venta #tablaDetalle th,
+.df-ventas.df-venta #tablaPagos th {
+  font-size: 0.8rem !important;
+}
+
+.df-ventas.df-venta .table td,
+.df-ventas.df-venta #tablaDetalle td,
+.df-ventas.df-venta #tablaPagos td {
+  font-size: 0.85rem !important;
+}
+
+.df-ventas.df-venta .ventas-resumen-datos dt {
+  font-size: 0.82rem !important;
+}
+
+.df-ventas.df-venta .ventas-resumen-datos dd,
+.df-ventas.df-venta #estadoCobro {
+  font-size: 0.85rem !important;
+}
+
+.df-ventas.df-venta .venta-entrega-inline label,
+.df-ventas.df-venta .venta-entrega-inline .form-label,
+.df-ventas.df-venta .venta-pago-checks .form-check-label,
+.df-ventas.df-venta label[for="cobroContraentrega"] {
+  color: #1e293b !important;
+}
+
+

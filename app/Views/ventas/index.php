@@ -4,13 +4,13 @@
 <?= $this->endSection() ?>
 <?= $this->section('contenido') ?>
 <?php if (session()->getFlashdata('ventaRegistrada') && !session()->getFlashdata('pedidoVendido') && !session()->getFlashdata('cotizacionVendida')): ?>
-<script>try { sessionStorage.removeItem('venta-borrador-<?= (int) session()->get('idusuario') ?>'); } catch (error) { console.warn(error); }</script>
+<script {csp-script-nonce}>try { sessionStorage.removeItem('venta-borrador-<?= (int) session()->get('idusuario') ?>'); } catch (error) { console.warn(error); }</script>
 <?php endif; ?>
 <?php if ($cotizacionVendida = session()->getFlashdata('cotizacionVendida')): ?>
-<script>try { sessionStorage.removeItem('venta-borrador-<?= (int) session('idusuario') ?>-cotizacion-<?= (int) $cotizacionVendida ?>'); } catch (error) { console.warn(error); }</script>
+<script {csp-script-nonce}>try { sessionStorage.removeItem('venta-borrador-<?= (int) session('idusuario') ?>-cotizacion-<?= (int) $cotizacionVendida ?>'); } catch (error) { console.warn(error); }</script>
 <?php endif; ?>
 <?php if ($pedidoVendido = session()->getFlashdata('pedidoVendido')): ?>
-<script>try { sessionStorage.removeItem('venta-borrador-<?= (int) session('idusuario') ?>-pedido-<?= (int) $pedidoVendido ?>'); } catch (error) { console.warn(error); }</script>
+<script {csp-script-nonce}>try { sessionStorage.removeItem('venta-borrador-<?= (int) session('idusuario') ?>-pedido-<?= (int) $pedidoVendido ?>'); } catch (error) { console.warn(error); }</script>
 <?php endif; ?>
 
 <?php
@@ -188,7 +188,7 @@ $cantidadAnuladas = count(array_filter($ventas ?? [], static fn($venta) => !empt
                 <h5 class="modal-title fw-bold" id="tituloModalNotaVentaPdf"><i class="bi bi-file-earmark-pdf me-2" style="color: #FF2B50;"></i>Nota de venta</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-0" style="height: 72vh; min-height: 420px;">
+            <div class="modal-body p-0 nota-venta-preview">
                 <iframe id="iframeNotaVentaPdf" title="Vista previa de nota de venta" style="width: 100%; height: 100%; border: 0;" loading="lazy"></iframe>
             </div>
             <div class="modal-footer">

@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!boton || !boton.classList.contains("js-nota-pdf")) return;
     const url = boton.getAttribute("href");
     if (!url) return;
-    iframe.src = url;
+    iframe.src = `${url}#zoom=75&navpanes=0`;
     descargar.href = url;
     const id = url.split("/").filter(Boolean).pop() || "venta";
     descargar.setAttribute("download", `nota_venta_${id}.pdf`);

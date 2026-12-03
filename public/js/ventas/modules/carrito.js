@@ -538,18 +538,18 @@ export function inicializarCarrito(compartido) {
             row.dataset.ultimoPrecio = String(precio);
 
             row.innerHTML = `
-                <td>
+                <td data-label="Artículo">
                     <span class="fw-semibold text-dark nombre-producto"></span>
                     <input type="hidden" name="detalles[${id}][idproducto]" value="${id}">
                     <div class="series-seleccionadas mt-2"></div>
                 </td>
-                <td class="text-center">
+                <td class="text-center" data-label="Cantidad">
                     <input type="number" name="detalles[${id}][cantidad]" value="${cantidad}"
                         min="${admiteDecimal(opcion) ? "0.01" : "1"}"
                         step="${admiteDecimal(opcion) ? "0.01" : "1"}"
                         class="form-control form-control-sm text-center input-cantidad">
                 </td>
-                <td class="text-end text-secondary">
+                <td class="text-end text-secondary" data-label="Precio unitario">
                     <input type="number" class="form-control form-control-sm text-end input-precio"
                         aria-label="Precio unitario"
                         name="detalles[${id}][precioventa]"
@@ -557,11 +557,11 @@ export function inicializarCarrito(compartido) {
                         step="0.01" max="99999999.99" required
                         value="${precio.toFixed(2)}">
                 </td>
-                <td class="text-end fw-bold text-dark lbl-subtotal">
+                <td class="text-end fw-bold text-dark lbl-subtotal" data-label="Importe">
                     ${money(cantidad * precio)}
                 </td>
-                <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-danger border-0 btn-eliminar-fila">
+                <td class="text-center" data-label="Acciones">
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0 btn-eliminar-fila" aria-label="Eliminar artículo de la venta">
                         <i class="bi bi-trash3 fs-5"></i>
                     </button>
                 </td>`;

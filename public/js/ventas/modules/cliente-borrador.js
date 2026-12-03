@@ -85,7 +85,31 @@ export async function restaurarBorrador() {
   if (!entradas.length && esPedido) {
     entradas = aplanar(leer('pedido-datos', {}));
   }
-  if (!entradas.length) return;
+  const aplicarPreseleccionDefecto = () => {
+    const selectLocal = $("selectLocal");
+    if (selectLocal) {
+      if (!selectLocal.value) {
+        const primerLocal = [...selectLocal.options].find((opt) => opt.value);
+        if (primerLocal) selectLocal.value = primerLocal.value;
+      }
+      if (selectLocal.value) {
+        selectLocal.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    const selectCliente = $("selectCliente");
+    const btnPG = $("btnPublicoGeneral");
+    if (!esPedido && selectCliente && !selectCliente.value && btnPG && !btnPG.disabled) {
+      const idPG = btnPG.dataset.cliente;
+      if (idPG && idPG !== "0") {
+        selectCliente.value = idPG;
+        selectCliente.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  };
+  if (!entradas.length) {
+    aplicarPreseleccionDefecto();
+    return;
+  }
   restaurando = true;
   const datos = new Map(entradas);
   const formulario = $("formVenta");
@@ -105,6 +129,9 @@ export async function restaurarBorrador() {
   sincronizarCliente();
   entrega();
   $("tipoDescuento")?.dispatchEvent(new Event("change"));
+  if ($("selectLocal")?.value) {
+    $("selectLocal").dispatchEvent(new Event("change", { bubbles: true }));
+  }
   let omitidos = 0;
   for (const [name, value] of entradas.filter(([name]) =>
     /^detalles\[[^\]]+\]\[idproducto\]$/.test(name),

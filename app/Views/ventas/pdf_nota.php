@@ -108,7 +108,7 @@ foreach ($pagos ?? [] as $pagoNota) {
                 <tr>
                     <td class="item-numero"><?= $indiceNota + 1 ?></td>
                     <td class="item-descripcion"><?= nl2br(esc($d['descripcionventa'] ?? ($d['producto'] ?? 'Producto'))) ?></td>
-                    <td class="derecha cifra"><?= number_format($cantidad, 2) ?></td>
+                    <td class="derecha cifra"><?= esc(\App\Services\TiendaCarritoService::formatearCantidad($cantidad, $d['unidad'] ?? null)) ?></td>
                     <td class="derecha cifra">S/ <?= number_format($precio, 2) ?></td>
                     <td class="derecha cifra item-importe">S/ <?= number_format(isset($d['total']) ? (float)$d['total'] : $cantidad * $precio, 2) ?></td>
                 </tr>

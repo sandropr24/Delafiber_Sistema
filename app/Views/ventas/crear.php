@@ -69,51 +69,11 @@ foreach ([$datosPedido ?? [], $oldVenta] as $origenEntrega) {
 
 <?= $this->include('ventas/partials/catalogo_venta') ?>
                 <?= view('pedidos/_solicitud_web', ['datosWeb' => $pedidoSeleccionado['datos_web'] ?? null, 'observacionesPedido' => $pedidoSeleccionado['observaciones'] ?? null]) ?>
-                <div class="card border shadow-sm rounded-3 mb-3 venta-entrega">
-                    <div class="card-header ventas-section-header">
-                        <span class="ventas-paso" aria-hidden="true">03</span>
-                        <div>
-                            <h2>Entrega de la venta</h2>
-                            <p>Define cómo recibirá el cliente sus artículos.</p>
-                        </div>
-                    </div>
-                    <div class="card-body p-3">
-                        <label for="tipoentrega" class="form-label">Modalidad de entrega</label>
-                        <select class="form-select mb-3" name="tipoentrega" id="tipoentrega" required>
-                            <option value="" <?= $entregaFormulario['tipoentrega'] === '' ? 'selected' : '' ?>>Seleccione la modalidad</option>
-                            <option value="RECOJO_TIENDA" <?= $entregaFormulario['tipoentrega'] === 'RECOJO_TIENDA' ? 'selected' : '' ?>>Recojo en tienda</option>
-                            <option value="DOMICILIO" <?= $entregaFormulario['tipoentrega'] === 'DOMICILIO' ? 'selected' : '' ?>>Entrega a domicilio (sin costo)</option>
-                        </select>
-                        <p class="small text-muted">Los artículos quedan reservados al registrar. La salida de stock se confirma en Entregas. Los servicios se programan en Servicios técnicos.</p>
-                        <div id="camposEntrega" class="d-none">
-                            <div class="mb-2">
-                                <label for="direccion_entrega" class="form-label">Dirección</label>
-                                <input class="form-control" name="direccion_entrega" id="direccion_entrega" maxlength="150" value="<?= esc($entregaFormulario['direccion_entrega'], 'attr') ?>">
-                                <div class="form-text">Máximo 150 caracteres. Si la solicitud web es más extensa, revise la dirección sin perder los datos originales mostrados arriba.</div>
-                            </div>
-                            <div class="mb-2">
-                                <label for="referencia_entrega" class="form-label">Referencia</label>
-                                <input class="form-control" name="referencia_entrega" id="referencia_entrega" maxlength="150" value="<?= esc($entregaFormulario['referencia_entrega'], 'attr') ?>">
-                            </div>
-                            <div class="mb-2">
-                                <label for="telefono_entrega" class="form-label">Teléfono</label>
-                                <input class="form-control" name="telefono_entrega" id="telefono_entrega" inputmode="numeric" pattern="[0-9]{9}" maxlength="9" title="Revise el teléfono de entrega: debe contener exactamente 9 dígitos." value="<?= esc($entregaFormulario['telefono_entrega'], 'attr') ?>">
-                            </div>
-                            <div>
-                                <label for="idtecnico_entrega" class="form-label">Técnico asignado (opcional)</label>
-                                <select class="form-select" name="idtecnico_entrega" id="idtecnico_entrega">
-                                    <option value="">Seleccione</option>
-                                    <?php foreach ($tecnicosEntrega as $tecnico): ?>
-                                        <option value="<?= esc($tecnico['idtecnico']) ?>"><?= esc(trim($tecnico['nombres'] . ' ' . $tecnico['apellidos'])) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                </div>
 <?= $this->include('ventas/partials/metodos_pago_venta') ?>
             </div>
-<?= $this->include('ventas/partials/resumen_venta') ?>
+            <aside class="venta-cobro" aria-label="Resumen y confirmación de la venta">
+<?= view('ventas/partials/resumen_venta', ['entregaFormulario' => $entregaFormulario, 'tecnicosEntrega' => $tecnicosEntrega]) ?>
+            </aside>
         </div>
     </form>
 </div>
@@ -125,7 +85,7 @@ foreach ([$datosPedido ?? [], $oldVenta] as $origenEntrega) {
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>
+<script {csp-script-nonce}>
     (() => {
         const form = document.getElementById('formClienteExpress');
         if (!form) return;

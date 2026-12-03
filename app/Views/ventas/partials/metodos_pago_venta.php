@@ -1,16 +1,31 @@
                 <div class="card border shadow-sm rounded-3 mb-3 venta-pago">
-                    <div class="card-header ventas-section-header">
-                        <span class="ventas-paso" aria-hidden="true">04</span>
+                    <div class="card-header ventas-section-header venta-pago-header--compacto">
+                        <span class="ventas-paso" aria-hidden="true">02</span>
                         <div>
                             <h2>Métodos de pago</h2>
-                            <p>Distribuye el total y verifica el efectivo recibido.</p>
+                            <p>Distribuye el total y registra el cobro.</p>
                         </div>
                     </div>
-                    <div class="card-body p-3">
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6"><label for="formaPago" class="form-label">Condición de pago</label><select id="formaPago" name="formapago" class="form-select" required><?php foreach (['CONTADO' => 'Contado (pago completo)', 'ADELANTO_SALDO' => 'Adelanto y saldo / contraentrega', 'CUOTAS' => 'Pago inicial y saldo en cuotas'] as $forma => $etiqueta): ?><option value="<?= $forma ?>" <?= old('formapago', 'CONTADO') === $forma ? 'selected' : '' ?>><?= $etiqueta ?></option><?php endforeach; ?></select></div>
-                            <div class="col-md-6 d-flex align-items-end">
-                                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="cobrocontraentrega" value="1" id="cobroContraentrega" <?= old('cobrocontraentrega') === '1' ? 'checked' : '' ?>><label class="form-check-label" for="cobroContraentrega">El técnico cobrará el saldo al entregar</label></div>
+                    <div class="card-body p-2">
+                        <!-- Condición de pago + caja: fila compacta -->
+                        <div class="venta-pago-fila-top mb-2">
+                            <div>
+                                <label for="formaPago" class="form-label">Condición de pago</label>
+                                <select id="formaPago" name="formapago" class="form-select form-select-sm" required><?php foreach (['CONTADO' => 'Contado (pago completo)', 'ADELANTO_SALDO' => 'Adelanto y saldo / contraentrega', 'CUOTAS' => 'Pago inicial y saldo en cuotas'] as $forma => $etiqueta): ?><option value="<?= $forma ?>" <?= old('formapago', 'CONTADO') === $forma ? 'selected' : '' ?>><?= $etiqueta ?></option><?php endforeach; ?></select>
+                            </div>
+                            <div>
+                                <label for="selectCaja" class="form-label">Caja activa</label>
+                                <select id="selectCaja" name="idapertura" class="form-select form-select-sm" required>
+                                    <option value="">Selecciona tu caja abierta</option>
+                                    <?php foreach ($aperturasCaja ?? [] as $aperturaCaja): ?>
+                                        <option value="<?= (int) $aperturaCaja['idapertura'] ?>" data-local="<?= (int) $aperturaCaja['idlocal'] ?>"><?= esc($aperturaCaja['caja']) ?> · #<?= (int) $aperturaCaja['idapertura'] ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="venta-pago-checks">
+                                <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="cobrocontraentrega" value="1" id="cobroContraentrega" <?= old('cobrocontraentrega') === '1' ? 'checked' : '' ?>><label class="form-check-label" for="cobroContraentrega">Cobro contraentrega</label></div>
+                                <p id="avisoCajaVenta" class="small text-warning mb-0" hidden>No tienes caja abierta en este local.</p>
+                                <a href="<?= base_url('admin/caja') ?>" target="_blank" rel="noopener" class="small">Abrir caja</a>
                             </div>
                         </div>
                         <div id="planCuotas" class="venta-plan-cuotas mb-3" hidden>
@@ -23,18 +38,6 @@
                                 <div class="col-md-4"><label for="primeraFechaCuota" class="form-label">Primera fecha de pago</label><input id="primeraFechaCuota" name="fechaprimervencimiento" type="date" min="<?= date('Y-m-d') ?>" value="<?= esc(old('fechaprimervencimiento', date('Y-m-d', strtotime('+1 month'))), 'attr') ?>" class="form-control" disabled></div>
                             </div>
                             <div id="previewCuotas" class="alert alert-light border small mt-3 mb-0" aria-live="polite">Agrega artículos para calcular el cronograma.</div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="selectCaja" class="form-label">Apertura de caja para este cobro</label>
-                            <select id="selectCaja" name="idapertura" class="form-select" required>
-                                <option value="">Selecciona tu caja abierta</option>
-                                <?php foreach ($aperturasCaja ?? [] as $aperturaCaja): ?>
-                                    <option value="<?= (int) $aperturaCaja['idapertura'] ?>" data-local="<?= (int) $aperturaCaja['idlocal'] ?>"><?= esc($aperturaCaja['caja']) ?> · Apertura #<?= (int) $aperturaCaja['idapertura'] ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <p id="avisoCajaVenta" class="small text-warning mt-2" hidden>No tienes una caja abierta en el local seleccionado.</p>
-                            <a href="<?= base_url('admin/caja') ?>" target="_blank" rel="noopener" class="small">Abrir o consultar caja</a>
-                            <span class="small text-muted"> · Si abres caja en otra pestaña, recarga esta venta para actualizar las aperturas.</span>
                         </div>
                         <?php if (!empty($puedeAplicarDescuento)): ?>
                             <details class="venta-descuento">

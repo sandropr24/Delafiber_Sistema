@@ -43,8 +43,9 @@ class NotaVentaPdfController extends BaseController
         }
 
         $detalles = model(DetVentaModel::class)
-            ->select('detventa.*, productos.nombre AS producto')
+            ->select('detventa.*, productos.nombre AS producto, unidadesmedida.abreviatura AS unidad')
             ->join('productos', 'productos.idproducto = detventa.idproducto', 'left')
+            ->join('unidadesmedida', 'unidadesmedida.idunidad = productos.idunidad', 'left')
             ->where('detventa.idventa', $idventa)
             ->findAll();
 
