@@ -46,8 +46,10 @@ class CajaService
 
     private function validarLocal(int $local, array $usuario): void
     {
-        if (!$this->db->table('locales')->where('idlocal', $local)->countAllResults()
-            || !(new PermissionService($this->db))->canUseLocation((int) $usuario['idusuario'], $local)) {
+        if (
+            !$this->db->table('locales')->where('idlocal', $local)->countAllResults()
+            || !(new PermissionService($this->db))->canUseLocation((int) $usuario['idusuario'], $local)
+        ) {
             throw new InvalidArgumentException('El local no existe o no está asignado a tu usuario.');
         }
     }
@@ -73,7 +75,7 @@ class CajaService
         return $consulta->orderBy('l.nombrelocal')->get()->getResultArray();
     }
 
-    public function abrir(int $caja, $montoInicial, int $usuario): int
+    public function abrir(int $caja, int|float|string|null  $montoInicial, int $usuario): int
     {
         $centimos = CobroVenta::centimos($montoInicial);
         return $this->transaccion(function () use ($caja, $centimos, $usuario) {
@@ -89,8 +91,11 @@ class CajaService
                 throw new InvalidArgumentException('Primero completa los medios de pago desde Configuración de caja.');
             }
             if (!$this->db->table('aperturacaja')->insert([
-                'idcaja' => $caja, 'idusuario' => $usuario, 'fechaapertura' => date('Y-m-d H:i:s'),
-                'montoinicial' => number_format($centimos / 100, 2, '.', ''), 'estado' => 'ABIERTA',
+                'idcaja' => $caja,
+                'idusuario' => $usuario,
+                'fechaapertura' => date('Y-m-d H:i:s'),
+                'montoinicial' => number_format($centimos / 100, 2, '.', ''),
+                'estado' => 'ABIERTA',
             ])) throw new RuntimeException('No se pudo registrar la apertura.');
             return (int) $this->db->insertID();
         });
@@ -107,8 +112,10 @@ class CajaService
         if (!$referencia) throw new InvalidArgumentException('Abre tu caja y selecciona la apertura antes de cobrar.');
         $caja = $this->db->query($this->lock('SELECT * FROM cajas WHERE idcaja = ?'), [(int) $referencia['idcaja']])->getRowArray();
         $fila = $this->db->query($this->lock('SELECT * FROM aperturacaja WHERE idapertura = ?'), [$apertura])->getRowArray();
-        if (!$fila || $fila['estado'] !== 'ABIERTA' || (int) $fila['idusuario'] !== $usuario
-            || !$caja || (int) $caja['estado'] !== 1 || (int) $caja['idlocal'] !== $local) {
+        if (
+            !$fila || $fila['estado'] !== 'ABIERTA' || (int) $fila['idusuario'] !== $usuario
+            || !$caja || (int) $caja['estado'] !== 1 || (int) $caja['idlocal'] !== $local
+        ) {
             throw new InvalidArgumentException('La caja debe estar abierta por tu usuario y pertenecer al local de la venta.');
         }
         $this->validarLocal($local, $actual);
@@ -165,7 +172,7 @@ class CajaService
         return $token;
     }
 
-    public function registrarMovimiento(int $apertura, int $medio, string $tipo, string $concepto, $monto, string $descripcion, int $usuario, string $token): int
+    public function registrarMovimiento(int $apertura, int $medio, string $tipo, string $concepto, int|float|string|null $monto, string $descripcion, int $usuario, string $token): int
     {
         $token = $this->validarToken($token);
         $descripcion = trim($descripcion);
@@ -174,10 +181,12 @@ class CajaService
         $centimos = CobroVenta::centimos($monto);
         $conceptoValido = ($tipo === 'INGRESO' && in_array($concepto, ['APORTE', 'AJUSTE'], true))
             || ($tipo === 'EGRESO' && in_array($concepto, ['RETIRO', 'GASTO', 'AJUSTE'], true));
-        if ($centimos <= 0 || !in_array($tipo, ['INGRESO', 'EGRESO'], true)
+        if (
+            $centimos <= 0 || !in_array($tipo, ['INGRESO', 'EGRESO'], true)
             || !in_array($concepto, ['APORTE', 'RETIRO', 'GASTO', 'AJUSTE'], true)
             || !$conceptoValido
-            || mb_strlen($descripcion) < 5 || mb_strlen($descripcion) > 255) {
+            || mb_strlen($descripcion) < 5 || mb_strlen($descripcion) > 255
+        ) {
             throw new InvalidArgumentException('Revisa el tipo, concepto, importe y descripción del movimiento.');
         }
 
@@ -202,15 +211,21 @@ class CajaService
             $movimientos[] = ['idtipopago' => $medio, 'tipo' => $tipo, 'monto' => number_format($centimos / 100, 2, '.', '')];
             ArqueoCaja::calcular($metodos, $pagos, $fila['montoinicial'], $movimientos);
             if (!$this->db->table('movimientos_caja')->insert([
-                'idapertura' => $apertura, 'idtipopago' => $medio, 'idusuario' => $usuario,
-                'tipo' => $tipo, 'concepto' => $concepto, 'monto' => number_format($centimos / 100, 2, '.', ''),
-                'descripcion' => $descripcion, 'fecha' => date('Y-m-d H:i:s'), 'token_operacion' => $token,
+                'idapertura' => $apertura,
+                'idtipopago' => $medio,
+                'idusuario' => $usuario,
+                'tipo' => $tipo,
+                'concepto' => $concepto,
+                'monto' => number_format($centimos / 100, 2, '.', ''),
+                'descripcion' => $descripcion,
+                'fecha' => date('Y-m-d H:i:s'),
+                'token_operacion' => $token,
             ])) throw new RuntimeException('No se pudo registrar el movimiento de caja.');
             return (int) $this->db->insertID();
         });
     }
 
-    public function reembolsar(int $anulacion, int $pago, int $apertura, $monto, string $referencia, int $usuario, string $token): int
+    public function reembolsar(int $anulacion, int $pago, int $apertura, int|float|string|null $monto, string $referencia, int $usuario, string $token): int
     {
         $token = $this->validarToken($token);
         $referencia = trim($referencia);
@@ -246,15 +261,26 @@ class CajaService
 
             $ahora = date('Y-m-d H:i:s');
             if (!$this->db->table('movimientos_caja')->insert([
-                'idapertura' => $apertura, 'idtipopago' => (int) $cobro['idtipopago'], 'idusuario' => $usuario,
-                'tipo' => 'EGRESO', 'concepto' => 'REEMBOLSO', 'monto' => number_format($centimos / 100, 2, '.', ''),
-                'descripcion' => 'Reembolso de venta anulada #' . (int) $acta['idventa'], 'fecha' => $ahora, 'token_operacion' => $token,
+                'idapertura' => $apertura,
+                'idtipopago' => (int) $cobro['idtipopago'],
+                'idusuario' => $usuario,
+                'tipo' => 'EGRESO',
+                'concepto' => 'REEMBOLSO',
+                'monto' => number_format($centimos / 100, 2, '.', ''),
+                'descripcion' => 'Reembolso de venta anulada #' . (int) $acta['idventa'],
+                'fecha' => $ahora,
+                'token_operacion' => $token,
             ])) throw new RuntimeException('No se pudo registrar la salida de caja.');
             $movimiento = (int) $this->db->insertID();
             if (!$this->db->table('reembolsos_venta')->insert([
-                'idanulacion' => $anulacion, 'idpagoventa' => $pago, 'idmovimientocaja' => $movimiento,
-                'idusuario' => $usuario, 'monto' => number_format($centimos / 100, 2, '.', ''),
-                'referencia' => $referencia ?: null, 'fecha' => $ahora, 'token_operacion' => $token,
+                'idanulacion' => $anulacion,
+                'idpagoventa' => $pago,
+                'idmovimientocaja' => $movimiento,
+                'idusuario' => $usuario,
+                'monto' => number_format($centimos / 100, 2, '.', ''),
+                'referencia' => $referencia ?: null,
+                'fecha' => $ahora,
+                'token_operacion' => $token,
             ])) throw new RuntimeException('No se pudo registrar el reembolso.');
             $id = (int) $this->db->insertID();
             $total = $this->db->table('reembolsos_venta')->selectSum('monto', 'total')->where('idanulacion', $anulacion)->get()->getRow('total') ?? '0.00';
@@ -286,7 +312,9 @@ class CajaService
                 }
             }
             if (!$this->db->table('aperturacaja')->where('idapertura', $apertura)->where('estado', 'ABIERTA')->update([
-                'estado' => 'CERRADA', 'fechacierre' => date('Y-m-d H:i:s'), 'observacion' => trim($observacion) ?: null,
+                'estado' => 'CERRADA',
+                'fechacierre' => date('Y-m-d H:i:s'),
+                'observacion' => trim($observacion) ?: null,
             ])) throw new RuntimeException('No se pudo cerrar la apertura.');
         });
     }
@@ -311,10 +339,15 @@ class CajaService
             }
             $ahora = date('Y-m-d H:i:s');
             if (!$this->db->table('aperturacaja')->where('idapertura', $apertura)->where('estado', 'ABIERTA')->update([
-                'estado' => 'CERRADA', 'fechacierre' => $ahora, 'observacion' => mb_substr($observacion, 0, 255),
+                'estado' => 'CERRADA',
+                'fechacierre' => $ahora,
+                'observacion' => mb_substr($observacion, 0, 255),
             ])) throw new RuntimeException('No se pudo cerrar la apertura.');
             if (!$this->db->table('cierres_caja_administrativos')->insert([
-                'idapertura' => $apertura, 'idadministrador' => $usuario, 'fecha' => $ahora, 'observacion' => $observacion,
+                'idapertura' => $apertura,
+                'idadministrador' => $usuario,
+                'fecha' => $ahora,
+                'observacion' => $observacion,
             ])) throw new RuntimeException('No se pudo guardar la trazabilidad del cierre administrativo.');
         });
     }
@@ -350,15 +383,21 @@ class CajaService
         $numero = trim((string) ($datos['numerocuenta'] ?? ''));
         $cci = trim((string) ($datos['cci'] ?? ''));
         $moneda = (string) ($datos['moneda'] ?? '');
-        if (!in_array($banco, ['BCP', 'BBVA', 'Interbank'], true) || !preg_match('/^[0-9][0-9-]{4,28}[0-9]$/D', $numero)
-            || ($cci !== '' && !preg_match('/^[0-9]{20}$/D', $cci)) || !in_array($moneda, ['PEN', 'USD'], true)) {
+        if (
+            !in_array($banco, ['BCP', 'BBVA', 'Interbank'], true) || !preg_match('/^[0-9][0-9-]{4,28}[0-9]$/D', $numero)
+            || ($cci !== '' && !preg_match('/^[0-9]{20}$/D', $cci)) || !in_array($moneda, ['PEN', 'USD'], true)
+        ) {
             throw new InvalidArgumentException('Revisa banco, número de cuenta (6 a 30 caracteres), CCI de 20 dígitos y moneda.');
         }
         $this->transaccion(function () use ($banco, $numero, $cci, $moneda, $usuario) {
             $this->administrador($usuario);
             if ($this->db->table('cuentasbancarias')->where('banco', $banco)->where('numerocuenta', $numero)->countAllResults()) throw new InvalidArgumentException('La cuenta ya existe.');
             if (!$this->db->table('cuentasbancarias')->insert([
-                'banco' => $banco, 'numerocuenta' => $numero, 'cci' => $cci ?: null, 'moneda' => $moneda, 'estado' => 1,
+                'banco' => $banco,
+                'numerocuenta' => $numero,
+                'cci' => $cci ?: null,
+                'moneda' => $moneda,
+                'estado' => 1,
             ])) throw new RuntimeException('No se pudo registrar la cuenta.');
         });
     }
@@ -378,8 +417,10 @@ class CajaService
         $this->transaccion(function () use ($usuario) {
             $this->administrador($usuario);
             foreach (CobroVenta::MEDIOS as $nombre) {
-                if (!$this->db->table('tipospago')->where('tipopago', $nombre)->countAllResults()
-                    && !$this->db->table('tipospago')->insert(['tipopago' => $nombre, 'requierecuenta' => CobroVenta::esEfectivo($nombre) ? 0 : 1])) {
+                if (
+                    !$this->db->table('tipospago')->where('tipopago', $nombre)->countAllResults()
+                    && !$this->db->table('tipospago')->insert(['tipopago' => $nombre, 'requierecuenta' => CobroVenta::esEfectivo($nombre) ? 0 : 1])
+                ) {
                     throw new RuntimeException('No se pudieron completar los medios de pago.');
                 }
             }

@@ -63,6 +63,97 @@ class GarantiaService
         ])) throw new RuntimeException('No se pudo guardar el historial de garantía.');
     }
 
+    public function validarVinculacionServicio(int $id, array $orden = [], bool $bloquear = false, ?int $usuario = null): array
+    {
+        $sql = 'SELECT g.*, v.idcliente, v.idlocal, v.fecha AS fecha_venta, v.fechaanulacion
+            FROM garantias g JOIN detventa d ON d.iddetventa = g.iddetventa
+            JOIN ventas v ON v.idventa = d.idventa WHERE g.idgarantia = ?';
+        $garantia = $this->db->query($bloquear ? $this->lock($sql) : $sql, [$id])->getRowArray();
+        if (!$garantia || $garantia['fechaanulacion'] !== null) throw new RuntimeException('La garantía no existe o su venta está anulada.');
+        foreach (['idcliente', 'idlocal'] as $campo) {
+            if (isset($orden[$campo]) && (int) $orden[$campo] !== (int) $garantia[$campo]) throw new RuntimeException('La garantía no pertenece al cliente y local de la orden.');
+        }
+        if ($usuario !== null && !(new PermissionService($this->db))->canUseLocation($usuario, (int) $garantia['idlocal'])) {
+            throw new RuntimeException('No tienes acceso al local de esta garantía.');
+        }
+        $existente = !empty($orden['idorden']);
+        if (!$existente && $garantia['estado'] === 'ENTREGADO_CLIENTE') throw new RuntimeException('Esta garantía ya fue entregada al cliente.');
+        $fecha = $existente && !empty($orden['created_at']) ? substr($orden['created_at'], 0, 10) : date('Y-m-d');
+        try {
+            $vencimiento = $this->workflow->validarVigencia($garantia['fecha_venta'], (int) $garantia['garantiameses'], $fecha);
+        } catch (InvalidArgumentException $e) {
+            throw new RuntimeException($e->getMessage(), 0, $e);
+        }
+        if (empty($garantia['fechavencimiento']) || $garantia['fechavencimiento'] !== $vencimiento
+            || substr($garantia['fechaingreso'], 0, 10) > $fecha) throw new RuntimeException('La vigencia de la garantía no está confirmada.');
+        $articulo = $this->consultas->articulo((int) $garantia['iddetventa'], $garantia['idcomponenteventa'] ? (int) $garantia['idcomponenteventa'] : null);
+        if (!$articulo || $articulo['tipo'] !== 'PRODUCTO' || (int) $articulo['idproducto'] !== (int) $garantia['idproducto']) {
+            throw new RuntimeException('El artículo no está cubierto por esta garantía.');
+        }
+        if (($articulo['garantiameses'] === null && !(int) $garantia['plazo_verificado'])
+            || ($articulo['garantiameses'] !== null && (int) $articulo['garantiameses'] !== (int) $garantia['garantiameses'])) {
+            throw new RuntimeException('El plazo no corresponde a la cobertura verificada del artículo.');
+        }
+        if ($garantia['idserie']) {
+            $serie = $this->db->table('series')->where('idserie', $garantia['idserie'])
+                ->where('iddetventa', $garantia['iddetventa'])->where('idproducto', $garantia['idproducto'])->get()->getRowArray();
+            if (!$serie || $serie['estado'] !== 'VENDIDO'
+                || (!empty($orden['serie']) && trim($orden['serie']) !== $serie['numeroserie'])) {
+                throw new RuntimeException('La serie del equipo no está cubierta por esta garantía.');
+            }
+            $garantia['serie_snapshot'] = $serie['numeroserie'];
+        } elseif ((int) $articulo['controlaserie']) {
+            throw new RuntimeException('La garantía requiere identificar la serie cubierta.');
+        }
+        return $garantia;
+    }
+
+    public function aprobarTrabajoTecnico(int $id, int $usuario, string $nota): int
+    {
+        $nota = $this->workflow->texto($nota, 'aprobación del trabajo técnico', 5);
+        return $this->transaccion(function () use ($id, $usuario, $nota) {
+            $this->actor($usuario);
+            $permisos = new PermissionService($this->db);
+            if (!$permisos->can($usuario, 'servicios.gestionar') || !$permisos->can($usuario, 'servicios.ver')) {
+                throw new InvalidArgumentException('No tienes permisos para generar órdenes técnicas.');
+            }
+            // Todas las altas por garantía pasan por este bloqueo: incluso otros formularios
+            // o reintentos deben recuperar la vinculación existente, nunca duplicarla.
+            $caso = $this->db->query($this->lock('SELECT * FROM garantias WHERE idgarantia = ?'), [$id])->getRowArray();
+            if (!$caso) throw new InvalidArgumentException('La garantía no existe.');
+            $orden = $this->db->query($this->lock('SELECT * FROM ordenes_servicio WHERE idgarantia = ? ORDER BY idorden LIMIT 1'), [$id])->getRowArray();
+            if ($orden) {
+                if (!$permisos->canAccessService($usuario, $orden)) throw new InvalidArgumentException('No tienes acceso a la orden técnica ya vinculada.');
+                return (int) $orden['idorden'];
+            }
+            if (!isset(GarantiaWorkflow::ETIQUETAS[$caso['estado']]) || $caso['estado'] === 'ENTREGADO_CLIENTE') {
+                throw new InvalidArgumentException('Una garantía cerrada no admite aprobar un nuevo trabajo técnico.');
+            }
+            $garantia = $this->validarVinculacionServicio($id, [], true, $usuario);
+            $falla = $this->workflow->texto($garantia['falla'], 'descripción de la falla', 5);
+            $tecnico = $permisos->serviceTechnicianScope($usuario);
+            if ($tecnico === 0) throw new InvalidArgumentException('Tu usuario no tiene una identidad técnica activa para recibir la orden.');
+            $ahora = date('Y-m-d H:i:s');
+            $ordenes = new \App\Models\OrdenServicioModel($this->db);
+            $idOrden = $ordenes->insert([
+                'idgarantia' => $id, 'idcliente' => $garantia['idcliente'], 'idlocal' => $garantia['idlocal'],
+                'idventa' => null, 'idservicio' => null, 'precio_servicio' => null,
+                'idtecnico' => $tecnico, 'cantidad_servicio' => '1.00', 'unidad_servicio_snapshot' => 'SERV',
+                'titulo' => mb_substr('Garantía GAR-' . $id . ': ' . $garantia['producto_snapshot'], 0, 150),
+                'descripcion' => $falla, 'equipo' => mb_substr((string) $garantia['producto_snapshot'], 0, 150),
+                'serie' => $garantia['serie_snapshot'], 'estado' => 'PENDIENTE', 'idusuario_crea' => $usuario,
+            ], true);
+            if (!$idOrden) throw new RuntimeException('No se pudo registrar la orden técnica.');
+            if (!$this->db->table('historial_orden_servicio')->insert([
+                'idorden' => $idOrden, 'tipoevento' => 'CREACION', 'estado_anterior' => null, 'estado_nuevo' => 'PENDIENTE',
+                'observacion' => mb_substr('Trabajo aprobado desde GAR-' . $id . '. ' . $nota, 0, 255),
+                'idusuario' => $usuario, 'fecha' => $ahora,
+            ])) throw new RuntimeException('No se pudo registrar el historial técnico.');
+            $this->evento($id, $caso['estado'], mb_substr('Trabajo técnico aprobado. Orden OS-' . $idOrden . '. ' . $nota, 0, 255), $usuario, $caso['idproveedor'] ? (int) $caso['idproveedor'] : null);
+            return (int) $idOrden;
+        });
+    }
+
     public function registrar(array $datos, int $usuario): int
     {
         $detalle = $this->id($datos['iddetventa'] ?? null);

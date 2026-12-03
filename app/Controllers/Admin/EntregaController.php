@@ -251,6 +251,7 @@ class EntregaController extends BaseController
         }
 
         $estadoNuevo = $tipo === 'RECHAZO' ? 'RECHAZADO' : 'INCIDENCIA';
+        $fecha = null;
         if ($fechaNueva !== '') {
             $fecha = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $fechaNueva);
             if (!$fecha || $fecha->format('Y-m-d\TH:i') !== $fechaNueva || $fecha <= new \DateTimeImmutable()) {
@@ -279,7 +280,7 @@ class EntregaController extends BaseController
                 'estado_anterior' => $entrega['estado'],
                 'estado_nuevo' => $estadoNuevo,
                 'fechaintento' => $ahora,
-                'fechareprogramada' => $fechaNueva !== '' ? $fecha->format('Y-m-d H:i:s') : null,
+                'fechareprogramada' => $fecha?->format('Y-m-d H:i:s'),
                 'created_at' => $ahora,
             ])) {
                 throw new \RuntimeException('No se pudo registrar la incidencia.');

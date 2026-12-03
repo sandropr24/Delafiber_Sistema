@@ -308,7 +308,7 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
     </div>
 </div>
 
-<script>
+<script {csp-script-nonce}>
     document.querySelectorAll('.input-contado').forEach(input => {
         input.addEventListener('input', () => {
             const fila = input.closest('tr');

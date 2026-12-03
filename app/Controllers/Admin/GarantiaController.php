@@ -60,7 +60,22 @@ class GarantiaController extends BaseController
         $consultas = new GarantiaConsultaService();
         $caso = $consultas->obtener($id);
         if (!$caso) throw PageNotFoundException::forPageNotFound('La garantía no existe.');
+        $db = db_connect();
+        $usuario = (int) session('idusuario');
+        $permisos = new \App\Services\PermissionService($db);
+        $hayOrdenTecnica = $db->table('ordenes_servicio')->where('idgarantia', $id)->countAllResults() > 0;
+        $ordenesTecnicas = [];
+        if ($hayOrdenTecnica && $permisos->can($usuario, 'servicios.ver')) {
+            $ordenes = $db->table('ordenes_servicio os')->select('os.idorden, os.estado')->where('os.idgarantia', $id);
+            $permisos->scopeServices($ordenes, $usuario);
+            $ordenesTecnicas = $ordenes->orderBy('os.idorden')->get()->getResultArray();
+        }
+        $local = (int) $db->table('ventas')->where('idventa', $caso['idventa'])->get()->getRow('idlocal');
+        $puedeAprobarTrabajo = !$hayOrdenTecnica && $caso['estado'] !== 'ENTREGADO_CLIENTE'
+            && $permisos->can($usuario, 'servicios.gestionar') && $permisos->can($usuario, 'servicios.ver')
+            && $permisos->canUseLocation($usuario, $local) && $permisos->serviceTechnicianScope($usuario) !== 0;
         return view('garantias/detalles', [
+            'hayOrdenTecnica' => $hayOrdenTecnica, 'ordenesTecnicas' => $ordenesTecnicas, 'puedeAprobarTrabajo' => $puedeAprobarTrabajo,
             'titulo' => 'Garantía GAR-' . $id, 'caso' => $caso, 'historial' => $consultas->historial($id),
             'etiquetas' => GarantiaWorkflow::ETIQUETAS, 'siguientes' => (new GarantiaWorkflow())->siguientes($caso['estado']),
             'proveedores' => db_connect()->table('proveedores')->select('idproveedor, razonsocial')->orderBy('razonsocial')->get()->getResultArray(),

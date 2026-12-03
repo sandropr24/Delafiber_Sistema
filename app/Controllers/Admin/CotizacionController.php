@@ -77,7 +77,7 @@ class CotizacionController extends BaseController
             $detalles = $this->request->getPost('detalles');
             if (!is_array($detalles)) throw new \InvalidArgumentException('Agrega artículos a la cotización.');
             $id = $this->cotizaciones->guardarCotizacion($this->request->getPost(), $detalles, (int) session('idusuario'), $id);
-            return redirect()->to(base_url('admin/cotizaciones/detalles/' . $id))->with('mensaje', 'Cotización guardada. Puedes revisar el PDF y emitirla.')->with('cotizacionGuardada', true);
+            return redirect()->to(base_url('admin/cotizaciones/detalles/' . $id))->with('mensaje', 'Cotización guardada. Puedes revisar el PDF y emitirla.')->with('cotizacionGuardada', '1');
         } catch (\Throwable $e) {
             log_message('error', 'Guardar cotización: ' . $e->getMessage());
             return redirect()->to(base_url('admin/cotizaciones/' . ($id ? 'editar/' . $id : 'crear')))->withInput()->with('error', $e instanceof \InvalidArgumentException ? $e->getMessage() : 'No se pudo guardar la cotización.');

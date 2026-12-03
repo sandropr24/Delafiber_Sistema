@@ -9,7 +9,7 @@ use InvalidArgumentException;
 
 final class CronogramaCuotasService
 {
-    public function generar($total, $inicial, $numero, string $frecuencia, string $primeraFecha, string $fechaVenta): array
+    public function generar(int|float|string|null $total, int|float|string|null $inicial, int|float|string|null $numero, string $frecuencia, string $primeraFecha, string $fechaVenta): array
     {
         $totalCentimos = CobroVenta::centimos($total);
         $inicialCentimos = CobroVenta::centimos($inicial);
