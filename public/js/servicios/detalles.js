@@ -1,10 +1,32 @@
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-accion-servicio]').forEach(enlace => {
+        enlace.addEventListener('click', () => {
+            const destino = document.getElementById(enlace.hash.slice(1));
+            if (!destino) return;
+            if (destino.tagName === 'DETAILS') destino.open = true;
+            const desplegable = destino.closest('details');
+            if (desplegable) desplegable.open = true;
+            destino.querySelector('input:not([type="hidden"]), select, textarea, button')?.focus({ preventScroll: true });
+        });
+    });
     document.querySelectorAll('.df-sv-confirm-form').forEach(form => {
+        form.addEventListener('invalid', evento => {
+            const desplegable = evento.target.closest('details');
+            if (desplegable) desplegable.open = true;
+        }, true);
+        let ultimoBoton;
+        form.querySelectorAll('button[type="submit"]').forEach(boton => {
+            boton.addEventListener('click', () => { ultimoBoton = boton; });
+        });
         form.addEventListener('submit', async evento => {
             if (form.dataset.enviando === 'si') { evento.preventDefault(); return; }
             evento.preventDefault();
-            const boton = evento.submitter;
+            const boton = evento.submitter || ultimoBoton;
             const estado = boton?.value || '';
+            if (!boton && form.querySelector('button[name="estado"]')) {
+                alert('Selecciona la operación que deseas realizar.');
+                return;
+            }
             const texto = form.dataset.confirmacion || '¿Confirmar esta operación?';
             const mensaje = estado === 'CANCELADO' ? 'La orden quedará cancelada.' : texto;
             const nota = form.querySelector('textarea[name="observacion"]')?.value.trim() || '';
@@ -14,8 +36,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (inicio && fin) {
                 const desde = new Date(inicio.value);
                 const hasta = new Date(fin.value);
-                if (!Number.isFinite(desde.getTime()) || desde.getTime() <= Date.now()) {
-                    alert('La programación debe comenzar en una fecha y hora futuras.');
+                if (!Number.isFinite(desde.getTime())) {
+                    alert('Indica una fecha de inicio válida. El servidor verificará el horario.');
                     inicio.focus();
                     return;
                 }
@@ -28,6 +50,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (estado === 'CANCELADO' && nota.length < 5) {
                 alert('Escribe al menos 5 caracteres para justificar esta operación.');
+                return;
+            }
+            if (estado === 'EN_PROCESO' && form.dataset.anticipado === 'si' && nota.length < 10) {
+                alert('Para iniciar anticipadamente escribe una observación de al menos 10 caracteres.');
+                form.querySelector('[name="observacion"]')?.focus();
                 return;
             }
             if (estado === 'FINALIZADO' && resultado.length < 5) {
@@ -48,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 campo.value = boton.value;
                 form.appendChild(campo);
             }
-            form.submit();
+            HTMLFormElement.prototype.submit.call(form);
         });
     });
 });
@@ -99,7 +126,9 @@ if (material && cantidad && informacion && consumo) {
     buscarMaterial?.addEventListener('change', mostrarStock);
     consumo.addEventListener('submit', evento => {
         if (consumo.dataset.enviando === 'si') { evento.preventDefault(); return; }
-        const disponible = Number(encontrados.get(buscarMaterial?.value || '')?.disponible || 0);
+        const elegido = encontrados.get(buscarMaterial?.value || '');
+        // Un material recuperado con old() se vuelve a validar en el servidor.
+        const disponible = elegido ? Number(elegido.disponible) : Infinity;
         const solicitado = Number(cantidad.value);
         if (!material.value || !Number.isFinite(solicitado) || solicitado <= 0 || solicitado > disponible) {
             evento.preventDefault();

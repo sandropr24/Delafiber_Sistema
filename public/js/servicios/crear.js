@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const buscarCliente = document.getElementById("buscarClienteServicio");
   const opcionesCliente = document.getElementById("clientesServicioOpciones");
   const servicio = document.getElementById("idservicio");
+  if (servicio) servicio.required = Boolean(Number(document.querySelector('[name="idventa"]')?.value));
   const titulo = document.getElementById("titulo");
   const direccion = document.getElementById("direccion");
   const telefono = document.getElementById("telefono");
@@ -18,15 +19,25 @@ document.addEventListener("DOMContentLoaded", () => {
   const cantidadAyuda = document.getElementById("cantidadServicioAyuda");
   let formularioModificado = false;
   form?.addEventListener("input", () => { formularioModificado = true; });
+  const tipoAtencion = document.getElementById("tipoAtencion");
+  tipoAtencion?.addEventListener("change", () => {
+    if (formularioModificado && !window.confirm("Cambiar el tipo descartará los datos ingresados. ¿Deseas continuar?")) {
+      tipoAtencion.value = document.querySelector('[name="tipo_atencion"]')?.value || "INDEPENDIENTE";
+      return;
+    }
+    const destino = new URL(tipoAtencion.dataset.url, window.location.href);
+    destino.searchParams.set("tipo", tipoAtencion.value === "VENTA" ? "VENTA" : "INDEPENDIENTE");
+    window.location.href = destino.href;
+  });
   ventaOrigen?.addEventListener("change", () => {
     if (formularioModificado && !window.confirm("Cambiar el origen descartará los datos ingresados. ¿Deseas continuar?")) {
       ventaOrigen.value = ventaOrigen.dataset.valorInicial || "";
       return;
     }
-    const destino = ventaOrigen.dataset.url;
-    window.location.href = ventaOrigen.value
-      ? destino + "?venta=" + encodeURIComponent(ventaOrigen.value)
-      : destino;
+    const destino = new URL(ventaOrigen.dataset.url, window.location.href);
+    destino.searchParams.set("tipo", "VENTA");
+    if (ventaOrigen.value) destino.searchParams.set("venta", ventaOrigen.value);
+    window.location.href = destino.href;
   });
   if (ventaOrigen) ventaOrigen.dataset.valorInicial = ventaOrigen.value;
   let temporizadorVenta;
@@ -89,6 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
   buscarCliente?.addEventListener("input", () => {
+    if (clientesEncontrados.has(buscarCliente.value)) { seleccionarCliente(); return; }
     cliente.value = "";
     clearTimeout(temporizadorCliente);
     const texto = buscarCliente.value.trim();
@@ -112,7 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 250);
   });
   buscarCliente?.addEventListener("change", seleccionarCliente);
-  servicio?.addEventListener("change", () => {
+  const actualizarServicio = (ajustarCantidad = false) => {
     const nombre = servicio.selectedOptions[0].dataset.nombre || "";
     if (!titulo.value.trim() || titulo.dataset.autogenerado === "si") {
       titulo.value = nombre;
@@ -122,9 +134,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const unidad = servicio.selectedOptions[0]?.dataset.unidad || "SERV";
     if (cantidadServicio && pendiente) cantidadServicio.max = pendiente;
     else cantidadServicio?.removeAttribute("max");
+    if (ajustarCantidad && pendiente && Number(cantidadServicio.value) > Number(pendiente)) cantidadServicio.value = pendiente;
     if (cantidadAyuda) cantidadAyuda.textContent = pendiente ? `Máximo pendiente: ${pendiente} ${unidad}.` : "Unidades cubiertas por esta orden.";
-  });
-  servicio?.dispatchEvent(new Event("change"));
+    const ayudaPersonalizado = document.getElementById("servicioPersonalizadoAyuda");
+    if (ayudaPersonalizado) ayudaPersonalizado.hidden = Boolean(servicio.value);
+  };
+  servicio?.addEventListener("change", () => actualizarServicio(true));
+  if (servicio) actualizarServicio();
   titulo?.addEventListener("input", () => {
     titulo.dataset.autogenerado = "no";
   });
@@ -135,8 +151,14 @@ document.addEventListener("DOMContentLoaded", () => {
       error.classList.remove('d-none');
       error.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+    const desplegable = campo?.closest('details');
+    if (desplegable) desplegable.open = true;
     campo?.focus();
   };
+  form?.addEventListener('invalid', evento => {
+    const desplegable = evento.target.closest('details');
+    if (desplegable) desplegable.open = true;
+  }, true);
 
   [tecnico, inicio, fin].forEach(campo => campo?.addEventListener('change', () => error?.classList.add('d-none')));
 
@@ -166,9 +188,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (programar) {
       const fechaInicio = new Date(inicio.value);
       const fechaFin = new Date(fin.value);
-      if (!Number.isFinite(fechaInicio.getTime()) || fechaInicio.getTime() <= Date.now()) {
+      if (!Number.isFinite(fechaInicio.getTime())) {
         evento.preventDefault();
-        mensajeError('La fecha y hora de inicio deben ser posteriores a la hora actual.', inicio);
+        mensajeError('Indica una fecha de inicio válida. El servidor verificará el horario.', inicio);
         return;
       }
       if (!Number.isFinite(fechaFin.getTime()) || fechaFin.getTime() <= fechaInicio.getTime()) {

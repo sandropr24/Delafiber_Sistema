@@ -4,17 +4,65 @@ namespace App\Services;
 
 use CodeIgniter\Database\BaseConnection;
 use RuntimeException;
+use CodeIgniter\Database\BaseBuilder;
 
 final class ServicioConsultaService
 {
-    public function __construct(private ?BaseConnection $db = null)
+    public const TIPOS_ATENCION = [
+        'VENTA' => 'Venta (incluye combos)',
+        'INDEPENDIENTE' => 'Independiente',
+        'GARANTIA' => 'Garantía',
+        'INTERNO' => 'Interno',
+    ];
+    public const TIPOS_REGISTRO = [
+        'VENTA' => 'Servicio de una venta (incluye combos)',
+        'INDEPENDIENTE' => 'Nuevo servicio',
+    ];
+
+    public static function validarRegistroManual(string $tipo, int $venta, int $garantia, bool $interna): void
+    {
+        self::validarTipoAtencion($tipo, $venta, $garantia, $interna);
+        if (!isset(self::TIPOS_REGISTRO[$tipo])) {
+            throw new RuntimeException('El registro manual admite servicio de una venta o nuevo servicio. Las garantías se aprueban desde Garantías.');
+        }
+    }
+
+    public static function validarTipoAtencion(string $tipo, int $venta, int $garantia, bool $interna): void
+    {
+        $esperado = [
+            'VENTA' => [true, false, false],
+            'INDEPENDIENTE' => [false, false, false],
+            'GARANTIA' => [false, true, false],
+            'INTERNO' => [false, false, true],
+        ];
+        if (
+            $venta < 0 || $garantia < 0 || !isset($esperado[$tipo])
+            || [$venta > 0, $garantia > 0, $interna] !== $esperado[$tipo]
+        ) {
+            throw new RuntimeException('Selecciona un único tipo de atención y completa solo su venta, garantía o autorización interna.');
+        }
+    }
+
+    public static function tipoAtencion(array $orden): string
+    {
+        $venta = (int) ($orden['idventa'] ?? 0);
+        $garantia = (int) ($orden['idgarantia'] ?? 0);
+        $interna = !empty($orden['interna_autorizada_por']);
+        $tipo = $venta ? 'VENTA' : ($garantia ? 'GARANTIA' : ($interna ? 'INTERNO' : 'INDEPENDIENTE'));
+        self::validarTipoAtencion($tipo, $venta, $garantia, $interna);
+        return $tipo;
+    }
+
+    public function __construct(private ?BaseConnection $db = null, private ?int $usuario = null)
     {
         $this->db ??= db_connect();
     }
 
     public function listar(array $filtros = [], int $pagina = 1, int $porPagina = 25): array
     {
+        $porPagina = min(100, max(1, $porPagina));
         $consulta = $this->consultaOrdenes();
+        $this->aplicarFiltros($consulta, $filtros);
         $buscar = trim((string) ($filtros['buscar'] ?? ''));
         $estado = strtoupper(trim((string) ($filtros['estado'] ?? '')));
         if ($buscar !== '') {
@@ -26,6 +74,8 @@ final class ServicioConsultaService
                 ->orLike('pr.nombre', $buscar)
                 ->orLike('t.nombres', $buscar)
                 ->orLike('t.apellidos', $buscar);
+            $consulta->orLike('os.equipo', $buscar)->orLike('os.marca_modelo', $buscar)
+                ->orLike('os.serie', $buscar)->orLike('p.numerodoc', $buscar)->orLike('os.descripcion', $buscar);
             if (preg_match('/^(?:OS-)?0*(\d+)$/i', $buscar, $coincidencia)) {
                 $consulta->orWhere('os.idorden', (int) $coincidencia[1]);
             }
@@ -53,6 +103,7 @@ final class ServicioConsultaService
             ->whereIn('os.estado', [ServicioWorkflow::PROGRAMADO, ServicioWorkflow::EN_PROCESO])
             ->where('os.fecha_inicio >=', $filtros['desde'] . ' 00:00:00')
             ->where('os.fecha_inicio <=', $filtros['hasta'] . ' 23:59:59');
+        $this->aplicarFiltros($consulta, $filtros);
         if (in_array($filtros['estado'] ?? '', [ServicioWorkflow::PROGRAMADO, ServicioWorkflow::EN_PROCESO], true)) {
             $consulta->where('os.estado', $filtros['estado']);
         }
@@ -70,7 +121,9 @@ final class ServicioConsultaService
     public function resumenPorEstado(): array
     {
         $resumen = array_fill_keys(ServicioWorkflow::ESTADOS, 0);
-        foreach ($this->db->table('ordenes_servicio')->select('estado, COUNT(*) AS cantidad')->groupBy('estado')->get()->getResultArray() as $fila) {
+        $consulta = $this->db->table('ordenes_servicio os')->select('os.estado, COUNT(*) AS cantidad', false)->groupBy('os.estado');
+        if ($this->usuario !== null) (new PermissionService($this->db))->scopeServices($consulta, $this->usuario);
+        foreach ($consulta->get()->getResultArray() as $fila) {
             if (array_key_exists($fila['estado'], $resumen)) {
                 $resumen[$fila['estado']] = (int) $fila['cantidad'];
             }
@@ -80,6 +133,7 @@ final class ServicioConsultaService
 
     public function serviciosDeVenta(int $idVenta): array
     {
+        if ($this->db->table('ordenes_servicio')->where('idventa_cobro', $idVenta)->countAllResults()) return [];
         $servicios = [];
         $directos = $this->db->table('detventa d')
             ->select('p.idproducto, p.nombre, p.idunidad, um.abreviatura, SUM(d.cantidad) AS cantidad', false)
@@ -147,12 +201,18 @@ final class ServicioConsultaService
             $parametros = array_fill(0, 5, $patron);
         }
         $limite = min(max(1, $limite), 50);
+        if ($this->usuario !== null) {
+            $condicion .= ' AND EXISTS (SELECT 1 FROM usuario_local ul WHERE ul.idlocal = v.idlocal AND ul.idusuario = ?)';
+            $parametros[] = $this->usuario;
+        }
         $sql = "SELECT DISTINCT v.idventa, v.serie, v.numero, v.fecha,
                 {$cliente} AS cliente
             FROM ventas v JOIN personas p ON p.idpersona = v.idcliente
             JOIN (SELECT idventa, idproducto, SUM(cantidad) AS vendido FROM (" . implode(' UNION ALL ', $origenes) . ") origen GROUP BY idventa, idproducto) sv ON sv.idventa = v.idventa
             LEFT JOIN (SELECT idventa, idservicio, SUM(cantidad_servicio) AS programado FROM ordenes_servicio WHERE estado <> 'CANCELADO' GROUP BY idventa, idservicio) os ON os.idventa = sv.idventa AND os.idservicio = sv.idproducto
-            WHERE v.fechaanulacion IS NULL AND sv.vendido > COALESCE(os.programado, 0){$condicion}
+            WHERE v.fechaanulacion IS NULL
+              AND NOT EXISTS (SELECT 1 FROM ordenes_servicio cobrada WHERE cobrada.idventa_cobro = v.idventa)
+              AND sv.vendido > COALESCE(os.programado, 0){$condicion}
             ORDER BY v.idventa DESC LIMIT {$limite}";
 
         return array_map(static function (array $fila): array {
@@ -175,11 +235,26 @@ final class ServicioConsultaService
         $tecnico = $this->db->DBDriver === 'SQLite3'
             ? "TRIM(COALESCE(t.nombres, '') || ' ' || COALESCE(t.apellidos, ''))"
             : "CONCAT(COALESCE(t.nombres, ''), ' ', COALESCE(t.apellidos, ''))";
-        return $this->db->table('ordenes_servicio os')
+        $consulta = $this->db->table('ordenes_servicio os')
             ->select("os.*, {$cliente} AS cliente, {$tecnico} AS tecnico, pr.nombre AS servicio", false)
             ->join('personas p', 'p.idpersona = os.idcliente')
             ->join('tecnicos t', 't.idtecnico = os.idtecnico', 'left')
             ->join('productos pr', 'pr.idproducto = os.idservicio', 'left');
+        if ($this->usuario !== null) (new PermissionService($this->db))->scopeServices($consulta, $this->usuario);
+        return $consulta;
+    }
+
+    /** Compatibilidad para órdenes históricas y cobros: Garantías decide la cobertura. */
+    public function garantiaParaOrden(int $id, array $orden = [], bool $bloquear = false): array
+    {
+        return (new GarantiaService($this->db))->validarVinculacionServicio($id, $orden, $bloquear, $this->usuario);
+    }
+
+    private function aplicarFiltros(BaseBuilder $consulta, array $filtros): void
+    {
+        foreach (['local' => 'os.idlocal', 'tecnico' => 'os.idtecnico'] as $filtro => $campo) {
+            if ((int) ($filtros[$filtro] ?? 0) > 0) $consulta->where($campo, (int) $filtros[$filtro]);
+        }
     }
 
     private function cantidadCentimos(string $cantidad, bool $permitirCero = false): int

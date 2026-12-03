@@ -107,7 +107,8 @@
   background: #e0f2fe;
   color: #075985;
 }
-.df-servicios .df-sv-status-FINALIZADO {
+.df-servicios .df-sv-status-FINALIZADO,
+.df-servicios .df-sv-status-ENTREGADO {
   background: #def8eb;
   color: #116b43;
 }

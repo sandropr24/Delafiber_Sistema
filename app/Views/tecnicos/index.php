@@ -8,7 +8,7 @@
     <div class="df-page-heading">
         <div>
             <h1 class="h3 fw-bold mb-1">Gestión de Técnicos</h1>
-            <p class="text-muted mb-0">Personal asignado a entregas, sin acceso al sistema.</p>
+            <p class="text-muted mb-0">Personal técnico. Al guardar, el DNI vincula la persona existente; su usuario conserva los permisos asignados y solo accede a sus órdenes.</p>
         </div>
         <button type="button" class="btn df-btn-primary" id="btnNuevoTecnico" data-bs-toggle="modal" data-bs-target="#modalTecnico"><i class="bi bi-person-plus me-2"></i>Nuevo técnico</button>
     </div>

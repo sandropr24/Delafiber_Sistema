@@ -14,6 +14,17 @@ class OrdenServicioModel extends Model
     protected $updatedField     = 'updated_at';
     protected $allowedFields    = [
         'idcliente',
+        'idlocal',
+        'idventa_cobro',
+        'idgarantia',
+        'interna_autorizada_por',
+        'equipo',
+        'marca_modelo',
+        'serie',
+        'diagnostico',
+        'precio_servicio',
+        'fecha_inicio_real',
+        'fecha_entrega',
         'idventa',
         'idservicio',
         'cantidad_servicio',

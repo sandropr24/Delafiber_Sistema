@@ -15,8 +15,8 @@
         <div class="d-flex gap-2 flex-wrap"><a href="<?= base_url('admin/servicios/agenda') ?>" class="btn btn-light border"><i class="bi bi-calendar3 me-2"></i>Agenda</a><?php if ($puedeGestionar): ?><a href="<?= base_url('admin/servicios/crear') ?>" class="btn df-sv-btn"><i class="bi bi-plus-lg me-2"></i>Nueva orden</a><?php endif; ?></div>
     </div>
     <div class="row g-3 mb-4">
-        <?php foreach ([['PENDIENTE', 'Pendientes', 'bi-inbox', 'warning'], ['PROGRAMADO', 'Programados', 'bi-calendar-check', 'primary'], ['EN_PROCESO', 'En proceso', 'bi-tools', 'info'], ['FINALIZADO', 'Finalizados', 'bi-check2-circle', 'success']] as $dato): ?>
-            <div class="col-6 col-xl-3">
+        <?php foreach ([['PENDIENTE', 'Pendientes', 'bi-inbox', 'warning'], ['PROGRAMADO', 'Programados', 'bi-calendar-check', 'primary'], ['EN_PROCESO', 'En proceso', 'bi-tools', 'info'], ['FINALIZADO', 'Finalizados', 'bi-check2-circle', 'success'], ['ENTREGADO', 'Entregados', 'bi-box-seam', 'success']] as $dato): ?>
+            <div class="col-6 col-xl">
                 <div class="df-sv-kpi">
                     <div class="d-flex align-items-center justify-content-between"><span class="df-sv-kpi-label"><?= $dato[1] ?></span><span class="df-sv-kpi-icon"><i class="bi <?= $dato[2] ?>"></i></span></div><strong><?= (int) ($resumen[$dato[0]] ?? 0) ?></strong>
                 </div>
@@ -40,6 +40,8 @@
                         <option value="">Todos los estados</option><?php foreach ($etiquetas as $codigo => $texto): ?><option value="<?= $codigo ?>" <?= ($filtros['estado'] ?? '') === $codigo ? 'selected' : '' ?>><?= esc($texto) ?></option><?php endforeach; ?>
                     </select></div>
                 <div class="col-lg-2 d-flex gap-2"><button class="btn df-sv-btn flex-grow-1" type="submit">Filtrar</button><?php if (!empty($filtros['buscar']) || !empty($filtros['estado'])): ?><a class="btn btn-light border" href="<?= base_url('admin/servicios') ?>" aria-label="Limpiar filtros"><i class="bi bi-x-lg"></i></a><?php endif; ?></div>
+                <div class="col-md-6"><label class="visually-hidden" for="filtrarLocal">Local</label><select id="filtrarLocal" name="local" class="form-select"><option value="">Todos los locales autorizados</option><?php foreach ($locales as $local): ?><option value="<?= (int) $local['idlocal'] ?>" <?= (int) ($filtros['local'] ?? 0) === (int) $local['idlocal'] ? 'selected' : '' ?>><?= esc($local['nombrelocal']) ?></option><?php endforeach; ?></select></div>
+                <div class="col-md-6"><label class="visually-hidden" for="filtrarTecnico">Técnico</label><select id="filtrarTecnico" name="tecnico" class="form-select"><option value="">Todos los técnicos</option><?php foreach ($tecnicos as $tecnico): ?><option value="<?= (int) $tecnico['idtecnico'] ?>" <?= (int) ($filtros['tecnico'] ?? 0) === (int) $tecnico['idtecnico'] ? 'selected' : '' ?>><?= esc($tecnico['nombres'] . ' ' . $tecnico['apellidos']) ?></option><?php endforeach; ?></select></div>
             </form>
             <div class="table-responsive">
                 <table class="table table-hover align-middle df-sv-table" id="tablaOrdenes">
@@ -55,13 +57,13 @@
                     </thead>
                     <tbody>
                         <?php foreach ($ordenes as $orden): ?>
-                            <?php $estado = $orden['estado'];
-                            $busqueda = mb_strtolower('OS-' . $orden['idorden'] . ' ' . $orden['cliente'] . ' ' . $orden['titulo'] . ' ' . ($orden['tecnico'] ?? '')); ?>
-                            <tr class="fila-orden" data-busqueda="<?= esc($busqueda, 'attr') ?>" data-estado="<?= esc($estado, 'attr') ?>">
+                            <?php $estado = $orden['estado']; ?>
+                            <tr class="fila-orden">
                                 <td class="fw-semibold text-nowrap">OS-<?= str_pad((string) $orden['idorden'], 5, '0', STR_PAD_LEFT) ?></td>
                                 <td>
                                     <div class="fw-semibold"><?= esc($orden['cliente']) ?></div>
                                     <div class="text-muted small"><?= esc($orden['titulo']) ?></div>
+                                    <div class="text-muted small"><?= esc(\App\Services\ServicioConsultaService::TIPOS_ATENCION[\App\Services\ServicioConsultaService::tipoAtencion($orden)]) ?></div>
                                 </td>
                                 <td><?= $orden['idtecnico'] ? esc(trim($orden['tecnico'])) : '<span class="text-muted">Sin asignar</span>' ?></td>
                                 <td class="text-nowrap small"><?= $orden['fecha_inicio'] ? esc(date('d/m/Y H:i', strtotime($orden['fecha_inicio']))) : '<span class="text-muted">Sin programar</span>' ?></td>
@@ -75,10 +77,11 @@
             <div id="sinOrdenes" class="text-center text-muted py-5 <?= count($ordenes) ? 'd-none' : '' ?>"><i class="bi bi-clipboard2-x fs-3 d-block mb-2"></i>No hay órdenes que coincidan con la búsqueda.</div>
             <?php if (($paginacion['paginas'] ?? 1) > 1): ?>
                 <nav class="mt-3" aria-label="Paginación de órdenes"><ul class="pagination pagination-sm justify-content-end mb-0">
-                    <?php for ($pagina = 1; $pagina <= $paginacion['paginas']; $pagina++): ?><li class="page-item <?= $pagina === $paginacion['pagina'] ? 'active' : '' ?>"><a class="page-link" href="<?= base_url('admin/servicios?' . http_build_query(['buscar' => $filtros['buscar'] ?? '', 'estado' => $filtros['estado'] ?? '', 'pagina' => $pagina])) ?>"><?= $pagina ?></a></li><?php endfor; ?>
+                    <?php for ($pagina = max(1, $paginacion['pagina'] - 3); $pagina <= min($paginacion['paginas'], $paginacion['pagina'] + 3); $pagina++): ?><li class="page-item <?= $pagina === $paginacion['pagina'] ? 'active' : '' ?>"><a class="page-link" href="<?= esc(base_url('admin/servicios?' . http_build_query($filtros + ['pagina' => $pagina])), 'attr') ?>"><?= $pagina ?></a></li><?php endfor; ?>
                 </ul></nav>
             <?php endif; ?>
         </div>
     </div>
 </div>
 <?= $this->endSection() ?>
+<?= $this->section('scripts') ?><script src="<?= base_url('js/servicios/index.js') ?>"></script><?= $this->endSection() ?>
