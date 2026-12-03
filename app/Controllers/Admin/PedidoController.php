@@ -92,9 +92,8 @@ class PedidoController extends BaseController
             $estado = (string) $this->request->getPost('estado');
             $motivo = trim((string) $this->request->getPost('motivo'));
             $this->pedidos->cambiarEstado($id, $estado, $motivo, (int) session('idusuario'));
-            $correo = (new PedidoWebCorreoService())->cambioEstado($id, $estado, $motivo ?: null);
-            $redireccion = redirect()->to(base_url('admin/pedidos/detalles/' . $id))->with('mensaje', 'Estado del pedido actualizado.');
-            return $correo === false ? $redireccion->with('error', 'El estado se guardó, pero no se pudo enviar el correo al cliente. Contáctalo manualmente.') : $redireccion;
+            (new PedidoWebCorreoService())->cambioEstado($id, $estado, $motivo ?: null);
+            return redirect()->to(base_url('admin/pedidos/detalles/' . $id))->with('mensaje', 'Estado del pedido actualizado.');
         } catch (\Throwable $e) {
             log_message('error', 'Estado pedido: ' . $e->getMessage());
             return redirect()->to(base_url('admin/pedidos/detalles/' . $id))->with('error', $e instanceof \InvalidArgumentException ? $e->getMessage() : 'No se pudo actualizar el pedido.');
