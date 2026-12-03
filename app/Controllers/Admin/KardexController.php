@@ -6,6 +6,9 @@ use App\Controllers\BaseController;
 use App\Models\KardexModel;
 use App\Models\MovimientoModel;
 use App\Models\LocalModel;
+use App\Services\StockTransferService;
+use InvalidArgumentException;
+use Throwable;
 
 class KardexController extends BaseController
 {
@@ -27,9 +30,44 @@ class KardexController extends BaseController
             'titulo'  => 'Control de Inventario - Saldos Actuales',
             'stock'   => $this->kardexModel->obtenerStockGeneral(),
             'locales' => $this->localModel->orderBy('nombrelocal', 'ASC')->findAll(),
+            'productosTransferibles' => db_connect()->table('productos p')
+                ->select('p.idproducto, p.nombre, um.abreviatura AS unidad')
+                ->join('unidadesmedida um', 'um.idunidad = p.idunidad', 'left')
+                ->where('p.tipo', 'PRODUCTO')
+                ->where('p.estado', 1)
+                ->where('p.controlastock', 1)
+                ->orderBy('p.nombre')
+                ->get()->getResultArray(),
         ];
 
         return view('kardex/index', $data);
+    }
+
+    public function transferir()
+    {
+        try {
+            $resultado = (new StockTransferService())->transferir(
+                (int) $this->request->getPost('idproducto'),
+                (int) $this->request->getPost('idlocal_origen'),
+                (int) $this->request->getPost('idlocal_destino'),
+                (string) $this->request->getPost('cantidad'),
+                (int) session()->get('idusuario')
+            );
+            $mensaje = 'Traspaso #' . $resultado['idtransferencia'] . ': ' .
+                $resultado['cantidad'] . ' de ' . $resultado['producto'] . ' trasladado de ' .
+                $resultado['origen'] . ' a ' . $resultado['destino'] . '.';
+            if ($resultado['series']) {
+                $mensaje .= ' Números de serie trasladados: ' . implode(', ', $resultado['series']) . '.';
+            }
+
+            return redirect()->to(base_url('admin/kardex'))->with('mensaje', $mensaje);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->to(base_url('admin/kardex'))->with('error', $e->getMessage())->withInput();
+        } catch (Throwable $e) {
+            log_message('error', 'Error al transferir stock: {message}', ['message' => $e->getMessage()]);
+            return redirect()->to(base_url('admin/kardex'))
+                ->with('error', 'No se pudo completar el traspaso. Revisa el historial de errores del sistema.');
+        }
     }
 
     public function buscar_tabla()

@@ -61,6 +61,21 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->assertSame('UND', $resultado['items'][0]['unidad']);
     }
 
+    public function testCatalogoYCarritoSumanStockDeTodosLosLocalesYRestanReservas(): void
+    {
+        $this->db->table('locales')->insert(['idlocal' => 2, 'nombrelocal' => 'Sucursal', 'tipolocal' => 'ALMACEN']);
+        $this->db->table('kardex')->insert(['idkardex' => 2, 'idproducto' => 1, 'idlocal' => 2, 'stockactual' => 5]);
+        $this->db->table('reservas_stock')->insert([
+            'idreserva' => 1, 'idventa' => 10, 'idkardex' => 2, 'cantidad' => 3, 'estado' => 'RESERVADO',
+        ]);
+
+        $catalogo = (new TiendaCatalogoService($this->db))->listar('', '', 1);
+        $carrito = (new TiendaCarritoService($this->db))->resolver([1 => '12']);
+
+        $this->assertTrue($catalogo['items'][0]['disponible']);
+        $this->assertEquals(1446, (float) $carrito['total']);
+    }
+
     public function testDetalleExponeGaleriaYEspecificacionesGuardadas(): void
     {
         $this->db->table('producto_imagenes')->insert([
@@ -141,6 +156,11 @@ final class TiendaServicesTest extends CIUnitTestCase
 
     public function testPedidoWebValidaStockYGuardaSoloHashDelToken(): void
     {
+        $this->db->table('locales')->insert(['idlocal' => 2, 'nombrelocal' => 'Sucursal', 'tipolocal' => 'ALMACEN']);
+        $this->db->table('kardex')->insert(['idkardex' => 2, 'idproducto' => 1, 'idlocal' => 2, 'stockactual' => 5]);
+        $this->db->table('reservas_stock')->insert([
+            'idreserva' => 1, 'idventa' => 10, 'idkardex' => 2, 'cantidad' => 3, 'estado' => 'RESERVADO',
+        ]);
         $transportador = new class implements PedidoCorreoTransportador {
             public array $mensajes = [];
             public function enviar(string $destino, string $asunto, string $mensaje): void { $this->mensajes[] = compact('destino', 'asunto', 'mensaje'); }
@@ -151,7 +171,7 @@ final class TiendaServicesTest extends CIUnitTestCase
             'modalidad' => 'DOMICILIO', 'nombre' => 'Ana Cliente', 'email' => 'ana@example.com',
             'telefono' => '999 999 999', 'tipodoc' => 'DNI', 'numerodoc' => '12345678',
             'direccion' => 'Avenida Principal 123', 'observaciones' => 'Llamar antes',
-        ], [1 => '2']);
+        ], [1 => '12']);
 
         $cabecera = $this->db->table('pedido')->where('idpedido', $pedido['idpedido'])->get()->getRowArray();
         $web = $this->db->table('pedido_web')->where('idpedido', $pedido['idpedido'])->get()->getRowArray();
@@ -159,7 +179,7 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->assertNull($cabecera['idpersona']);
         $this->assertSame('TIENDA_WEB', $cabecera['tipopedido']);
         $this->assertSame(1, (int) $cabecera['idestado']);
-        $this->assertSame('241', (string) $cabecera['total']);
+        $this->assertSame('1446', (string) $cabecera['total']);
         $this->assertSame(hash('sha256', $pedido['token']), $web['token_seguimiento_hash']);
         $this->assertNotSame($pedido['token'], $web['token_seguimiento_hash']);
         $this->assertTrue($pedido['correo_enviado']);

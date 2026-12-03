@@ -103,38 +103,8 @@ class TiendaCatalogoService
         $stockDisponiblePorProducto = [];
         $productosConStockIds = array_values(array_unique($productosConStockIds));
         if ($productosConStockIds) {
-            $local = $this->db->table('locales')->select('idlocal')
-                ->orderBy("CASE WHEN tipolocal = 'TIENDA' THEN 0 ELSE 1 END", '', false)
-                ->orderBy('idlocal')->get(1)->getRowArray();
-
-            if ($local) {
-                $kardexFilas = $this->db->table('kardex k')
-                    ->select('k.idkardex, k.idproducto, k.stockactual')
-                    ->whereIn('k.idproducto', $productosConStockIds)
-                    ->where('k.idlocal', (int) $local['idlocal'])
-                    ->get()
-                    ->getResultArray();
-
-                $idkardexList = array_map(static fn($fila) => (int) $fila['idkardex'], $kardexFilas);
-                $reservasPorKardex = [];
-                if ($idkardexList) {
-                    $reservasFilas = $this->db->table('reservas_stock')
-                        ->select('idkardex, SUM(cantidad) AS total')
-                        ->whereIn('idkardex', $idkardexList)
-                        ->where('estado', 'RESERVADO')
-                        ->groupBy('idkardex')
-                        ->get()
-                        ->getResultArray();
-                    foreach ($reservasFilas as $reserva) {
-                        $reservasPorKardex[(int) $reserva['idkardex']] = (float) $reserva['total'];
-                    }
-                }
-
-                foreach ($kardexFilas as $kardex) {
-                    $reservado = $reservasPorKardex[(int) $kardex['idkardex']] ?? 0.0;
-                    $stockDisponiblePorProducto[(int) $kardex['idproducto']] = round((float) $kardex['stockactual'] - $reservado, 2);
-                }
-            }
+            $stockDisponiblePorProducto = (new StockDisponibleService($this->db))
+                ->porProducto($productosConStockIds);
         }
 
         foreach ($items as &$item) {

@@ -176,6 +176,7 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('', 'KardexController::index');
         $routes->get('historial/(:num)', 'KardexController::historial/$1');
         $routes->post('limites/(:num)', 'KardexController::actualizarLimites/$1', ['filter' => 'auth:Administrador']);
+        $routes->post('transferir', 'KardexController::transferir', ['filter' => 'auth:Administrador,Operador']);
     });
 
     $routes->group('entregas', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {

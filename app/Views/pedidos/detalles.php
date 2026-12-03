@@ -109,6 +109,14 @@
                     <?php if ($pedido['estado_codigo'] === 'CONFIRMADO'): ?>
                         <a id="convertirPedido" class="btn pedido-primary w-100" href="<?= base_url('admin/ventas/crear') . '?pedido=' . (int) $pedido['idpedido'] . '&amp;desde_pedido=1' ?>">Convertir a venta</a>
                         <p class="small mt-2 mb-0">Selecciona las series, completa los datos de venta y registra el pago. Se comprobará el stock disponible.</p>
+                        <?php if (($pedido['tipopedido'] ?? '') === 'TIENDA_WEB'): ?>
+                            <div class="alert alert-info small mt-3 mb-0">
+                                La tienda web suma el stock disponible de los locales. Este pedido está asignado a
+                                <?= esc($pedido['nombrelocal']) ?>; si allí no alcanza, transfiere el stock desde otro local
+                                antes de convertirlo a venta.
+                                <a class="d-block mt-2" href="<?= base_url('admin/kardex') ?>">Abrir Kardex para transferir stock</a>
+                            </div>
+                        <?php endif; ?>
 
                         <?php
                         $whatsappUrl = '';

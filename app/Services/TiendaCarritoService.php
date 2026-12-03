@@ -138,30 +138,11 @@ class TiendaCarritoService
             return;
         }
 
-        $local = $this->db->table('locales')->select('idlocal')
-            ->orderBy("CASE WHEN tipolocal = 'TIENDA' THEN 0 ELSE 1 END", '', false)
-            ->orderBy('idlocal')->get(1)->getRowArray();
-        if (!$local) {
-            throw new InvalidArgumentException('No hay un local configurado para validar existencias.');
-        }
-        $idLocal = (int) $local['idlocal'];
-
+        $stockDisponiblePorProducto = (new StockDisponibleService($this->db))
+            ->porProducto(array_keys($cantidades));
         ksort($cantidades);
         foreach ($cantidades as $idProducto => $datos) {
-            $kardex = $this->db->table('kardex k')
-                ->select('k.idkardex, k.stockactual')
-                ->where('k.idproducto', (int) $idProducto)
-                ->where('k.idlocal', $idLocal)
-                ->get()->getRowArray();
-            if (!$kardex) {
-                throw new InvalidArgumentException('Stock no disponible para ' . $datos['nombre'] . '.');
-            }
-            $reservado = (float) $this->db->table('reservas_stock')
-                ->selectSum('cantidad', 'total')
-                ->where('idkardex', (int) $kardex['idkardex'])
-                ->where('estado', 'RESERVADO')
-                ->get()->getRow('total');
-            $disponible = round((float) $kardex['stockactual'] - $reservado, 2);
+            $disponible = $stockDisponiblePorProducto[(int) $idProducto] ?? 0.0;
             $solicitado = round((float) $datos['total'], 2);
             if ($disponible + 0.00001 < $solicitado) {
                 throw new InvalidArgumentException(

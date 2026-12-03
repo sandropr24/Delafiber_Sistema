@@ -64,7 +64,7 @@ class PedidoWebService
             if (!$local || !$estado) {
                 throw new RuntimeException('No existe un local o estado pendiente configurado.');
             }
-            $this->validarExistencias($resumen['items'], (int) $local['idlocal']);
+            $this->validarExistencias($resumen['items']);
             $ahora = date('Y-m-d H:i:s');
             $this->db->table('pedido')->insert([
                 'tipopedido' => 'TIENDA_WEB', 'idestado' => $estado['idestado'], 'fecha' => $ahora,
@@ -125,7 +125,7 @@ class PedidoWebService
         return $cuenta && !empty($cuenta['idpersona']) ? (int) $cuenta['idpersona'] : null;
     }
 
-    private function validarExistencias(array $items, int $idLocal): void
+    private function validarExistencias(array $items): void
     {
         $cantidades = [];
         foreach ($items as $item) {
@@ -160,27 +160,39 @@ class PedidoWebService
         foreach ($cantidades as $idProducto => $datos) {
             $driver = strtolower((string) ($this->db->DBDriver ?? ''));
             if (str_contains($driver, 'mysql')) {
-                $kardex = $this->db->query(
+                $kardexFilas = $this->db->query(
                     'SELECT idkardex, stockactual FROM kardex
-                     WHERE idproducto = ? AND idlocal = ? FOR UPDATE',
-                    [(int) $idProducto, $idLocal]
-                )->getRowArray();
+                     WHERE idproducto = ? ORDER BY idlocal, idkardex FOR UPDATE',
+                    [(int) $idProducto]
+                )->getResultArray();
             } else {
-                $kardex = $this->db->table('kardex k')
+                $kardexFilas = $this->db->table('kardex k')
                     ->select('k.idkardex, k.stockactual')
-                    ->where('k.idproducto', (int) $idProducto)->where('k.idlocal', $idLocal)
-                    ->get()->getRowArray();
+                    ->where('k.idproducto', (int) $idProducto)
+                    ->orderBy('k.idlocal')->orderBy('k.idkardex')
+                    ->get()->getResultArray();
             }
-            if (!$kardex) {
+            if (!$kardexFilas) {
                 throw new InvalidArgumentException('Stock no disponible para ' . $datos['nombre'] . '.');
             }
 
-            $reservado = (float) $this->db->table('reservas_stock')
-                ->selectSum('cantidad', 'total')
-                ->where('idkardex', (int) $kardex['idkardex'])
+            $idsKardex = array_map(static fn($fila) => (int) $fila['idkardex'], $kardexFilas);
+            $reservas = $this->db->table('reservas_stock')
+                ->select('idkardex, SUM(cantidad) AS total')
+                ->whereIn('idkardex', $idsKardex)
                 ->where('estado', 'RESERVADO')
-                ->get()->getRow('total');
-            $disponible = round((float) $kardex['stockactual'] - $reservado, 2);
+                ->groupBy('idkardex')
+                ->get()->getResultArray();
+            $reservasPorKardex = [];
+            foreach ($reservas as $reserva) {
+                $reservasPorKardex[(int) $reserva['idkardex']] = (float) $reserva['total'];
+            }
+            $disponible = 0.0;
+            foreach ($kardexFilas as $kardex) {
+                $idKardex = (int) $kardex['idkardex'];
+                $disponible += max(0, (float) $kardex['stockactual'] - ($reservasPorKardex[$idKardex] ?? 0));
+            }
+            $disponible = round($disponible, 2);
             $solicitado = round((float) $datos['total'], 2);
             if ($disponible + 0.00001 < $solicitado) {
                 throw new InvalidArgumentException(

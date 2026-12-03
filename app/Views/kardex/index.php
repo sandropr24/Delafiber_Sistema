@@ -14,6 +14,8 @@ $formatearCantidad = static function ($valor, $unidad) {
         ? number_format($numero, 2, '.', '')
         : rtrim(rtrim(number_format($numero, 2, '.', ''), '0'), '.');
 };
+$mensaje = session()->getFlashdata('mensaje');
+$error = session()->getFlashdata('error');
 ?>
 
 
@@ -24,7 +26,24 @@ $formatearCantidad = static function ($valor, $unidad) {
             <h1 class="h3 fw-bold text-dark mb-1"><?= esc($titulo) ?></h1>
             <p class="text-muted small mb-0">Visualización en tiempo real de existencias, costos promedio y stock por almacén.</p>
         </div>
+        <?php if (in_array(session()->get('rol'), ['Administrador', 'Operador'], true)): ?>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalTransferenciaStock">
+                <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Transferir stock
+            </button>
+        <?php endif; ?>
     </div>
+    <?php if ($mensaje): ?>
+        <div class="alert alert-success alert-dismissible fade show mt-3" role="status">
+            <?= esc($mensaje) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+            <?= esc($error) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    <?php endif; ?>
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">
@@ -170,6 +189,68 @@ $formatearCantidad = static function ($valor, $unidad) {
         </div>
     </div>
 </div>
+
+<?php if (in_array(session()->get('rol'), ['Administrador', 'Operador'], true)): ?>
+<div class="modal fade" id="modalTransferenciaStock" tabindex="-1" aria-labelledby="tituloTransferenciaStock" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="<?= base_url('admin/kardex/transferir') ?>">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloTransferenciaStock">Transferir stock entre locales</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <?= csrf_field() ?>
+                    <div class="mb-3">
+                        <label class="form-label" for="transferenciaProducto">Producto</label>
+                        <select class="form-select" id="transferenciaProducto" name="idproducto" required>
+                            <option value="">Selecciona un producto</option>
+                            <?php foreach ($productosTransferibles as $producto): ?>
+                                <option value="<?= (int) $producto['idproducto'] ?>">
+                                    <?= esc($producto['nombre']) ?> (<?= esc($producto['unidad'] ?? '') ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="transferenciaOrigen">Local de origen</label>
+                            <select class="form-select" id="transferenciaOrigen" name="idlocal_origen" required>
+                                <option value="">Selecciona origen</option>
+                                <?php foreach ($locales as $local): ?>
+                                    <option value="<?= (int) $local['idlocal'] ?>"><?= esc($local['nombrelocal']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="transferenciaDestino">Local de destino</label>
+                            <select class="form-select" id="transferenciaDestino" name="idlocal_destino" required>
+                                <option value="">Selecciona destino</option>
+                                <?php foreach ($locales as $local): ?>
+                                    <option value="<?= (int) $local['idlocal'] ?>"><?= esc($local['nombrelocal']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label" for="transferenciaCantidad">Cantidad a transferir</label>
+                        <input type="number" class="form-control" id="transferenciaCantidad" name="cantidad"
+                            min="0.01" max="99999999.99" step="0.01" value="<?= esc(old('cantidad')) ?>" required>
+                    </div>
+                    <div class="alert alert-info small mt-3 mb-0">
+                        Solo se trasladará stock disponible, sin afectar unidades reservadas. En productos con serie,
+                        los números trasladados aparecerán en la confirmación.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Confirmar transferencia</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <div class="modal fade" id="modalLimitesKardex" tabindex="-1" aria-labelledby="tituloLimitesKardex" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
