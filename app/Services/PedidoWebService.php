@@ -39,7 +39,13 @@ class PedidoWebService
         if (mb_strlen($nombre) < 2 || !filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[0-9+() -]{6,20}$/D', $telefono)) {
             throw new InvalidArgumentException('Completa nombre, correo y telefono validos.');
         }
-        if (!in_array($tipodoc, ['DNI', 'RUC', 'CE', 'PASAPORTE'], true) || mb_strlen($documento) < 5) {
+        $documentoValido = match ($tipodoc) {
+            'DNI' => preg_match('/^[0-9]{8}$/D', $documento) === 1,
+            'RUC' => preg_match('/^[0-9]{11}$/D', $documento) === 1,
+            'CE', 'PASAPORTE' => preg_match('/^[A-Za-z0-9-]{5,20}$/D', $documento) === 1,
+            default => false,
+        };
+        if (!$documentoValido) {
             throw new InvalidArgumentException('Completa un documento valido.');
         }
         if ($modalidad === 'DOMICILIO' && mb_strlen($direccion) < 8) {
@@ -58,6 +64,7 @@ class PedidoWebService
             if (!$local || !$estado) {
                 throw new RuntimeException('No existe un local o estado pendiente configurado.');
             }
+            $this->validarExistencias($resumen['items'], (int) $local['idlocal']);
             $ahora = date('Y-m-d H:i:s');
             $this->db->table('pedido')->insert([
                 'tipopedido' => 'TIENDA_WEB', 'idestado' => $estado['idestado'], 'fecha' => $ahora,
@@ -116,5 +123,72 @@ class PedidoWebService
     {
         // La cuenta viene exclusivamente de cuentaActual(), no del formulario.
         return $cuenta && !empty($cuenta['idpersona']) ? (int) $cuenta['idpersona'] : null;
+    }
+
+    private function validarExistencias(array $items, int $idLocal): void
+    {
+        $cantidades = [];
+        foreach ($items as $item) {
+            $id = (int) $item['idproducto'];
+            $cantidad = (float) $item['cantidad'];
+            if ($item['tipo'] === 'COMBO') {
+                $componentes = $this->db->table('combo_detalle cd')
+                    ->select('cd.idproducto, cd.cantidad, p.nombre, p.controlastock, p.estado')
+                    ->join('productos p', 'p.idproducto = cd.idproducto')
+                    ->where('cd.idcombo', $id)->get()->getResultArray();
+                if (!$componentes) {
+                    throw new InvalidArgumentException($item['nombre'] . ' no está disponible.');
+                }
+                foreach ($componentes as $componente) {
+                    if ((int) $componente['estado'] !== 1) {
+                        throw new InvalidArgumentException($item['nombre'] . ' contiene componentes que ya no están disponibles.');
+                    }
+                    if ((int) $componente['controlastock'] === 1) {
+                        $cantidadComponente = $cantidad * (float) $componente['cantidad'];
+                        $cantidades[(int) $componente['idproducto']]['nombre'] = $componente['nombre'];
+                        $cantidades[(int) $componente['idproducto']]['total'] =
+                            ($cantidades[(int) $componente['idproducto']]['total'] ?? 0) + $cantidadComponente;
+                    }
+                }
+            } elseif ((int) ($item['controlastock'] ?? 0) === 1) {
+                $cantidades[$id]['nombre'] = $item['nombre'];
+                $cantidades[$id]['total'] = ($cantidades[$id]['total'] ?? 0) + $cantidad;
+            }
+        }
+
+        ksort($cantidades);
+        foreach ($cantidades as $idProducto => $datos) {
+            $driver = strtolower((string) ($this->db->DBDriver ?? ''));
+            if (str_contains($driver, 'mysql')) {
+                $kardex = $this->db->query(
+                    'SELECT idkardex, stockactual FROM kardex
+                     WHERE idproducto = ? AND idlocal = ? FOR UPDATE',
+                    [(int) $idProducto, $idLocal]
+                )->getRowArray();
+            } else {
+                $kardex = $this->db->table('kardex k')
+                    ->select('k.idkardex, k.stockactual')
+                    ->where('k.idproducto', (int) $idProducto)->where('k.idlocal', $idLocal)
+                    ->get()->getRowArray();
+            }
+            if (!$kardex) {
+                throw new InvalidArgumentException('Stock no disponible para ' . $datos['nombre'] . '.');
+            }
+
+            $reservado = (float) $this->db->table('reservas_stock')
+                ->selectSum('cantidad', 'total')
+                ->where('idkardex', (int) $kardex['idkardex'])
+                ->where('estado', 'RESERVADO')
+                ->get()->getRow('total');
+            $disponible = round((float) $kardex['stockactual'] - $reservado, 2);
+            $solicitado = round((float) $datos['total'], 2);
+            if ($disponible + 0.00001 < $solicitado) {
+                throw new InvalidArgumentException(
+                    'Stock disponible insuficiente para ' . $datos['nombre'] .
+                    '. Disponible: ' . number_format($disponible, 2) .
+                    '; solicitado: ' . number_format($solicitado, 2) . '.'
+                );
+            }
+        }
     }
 }

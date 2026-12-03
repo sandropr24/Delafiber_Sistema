@@ -60,10 +60,119 @@ class TiendaCatalogoService
             'precio_asc' => ['p.precioventa', 'ASC'],
             'precio_desc' => ['p.precioventa', 'DESC'],
         ][$filtros['orden']];
-        $items = $crear()->select('p.idproducto, p.tipo, p.nombre, p.descripcion, p.modelo, p.precioventa, p.imagen, p.garantiameses, c.categoria, m.marca, um.abreviatura AS unidad')
+        $items = $crear()->select('p.idproducto, p.tipo, p.nombre, p.descripcion, p.modelo, p.precioventa, p.imagen, p.garantiameses, p.controlastock, c.categoria, m.marca, um.abreviatura AS unidad')
             ->orderBy($campo, $direccion)->orderBy('p.idproducto', 'ASC')->get($porPagina, ($pagina - 1) * $porPagina)->getResultArray();
 
+        $items = $this->adjuntarDisponibilidad($items);
+
         return compact('items', 'total', 'pagina', 'paginas');
+    }
+
+    private function adjuntarDisponibilidad(array $items): array
+    {
+        if (!$items) {
+            return $items;
+        }
+
+        $comboIds = [];
+        $productosConStockIds = [];
+        foreach ($items as $item) {
+            if ($item['tipo'] === 'COMBO') {
+                $comboIds[] = (int) $item['idproducto'];
+            } elseif ($item['tipo'] !== 'SERVICIO' && (int) $item['controlastock'] === 1) {
+                $productosConStockIds[] = (int) $item['idproducto'];
+            }
+        }
+
+        $componentesPorCombo = [];
+        if ($comboIds) {
+            $filasComponentes = $this->db->table('combo_detalle cd')
+                ->select('cd.idcombo, cd.idproducto, cd.cantidad, p.tipo, p.controlastock, p.estado')
+                ->join('productos p', 'p.idproducto = cd.idproducto')
+                ->whereIn('cd.idcombo', $comboIds)
+                ->get()
+                ->getResultArray();
+            foreach ($filasComponentes as $fila) {
+                $componentesPorCombo[(int) $fila['idcombo']][] = $fila;
+                if ((int) $fila['estado'] === 1 && $fila['tipo'] !== 'SERVICIO' && (int) $fila['controlastock'] === 1) {
+                    $productosConStockIds[] = (int) $fila['idproducto'];
+                }
+            }
+        }
+
+        $stockDisponiblePorProducto = [];
+        $productosConStockIds = array_values(array_unique($productosConStockIds));
+        if ($productosConStockIds) {
+            $local = $this->db->table('locales')->select('idlocal')
+                ->orderBy("CASE WHEN tipolocal = 'TIENDA' THEN 0 ELSE 1 END", '', false)
+                ->orderBy('idlocal')->get(1)->getRowArray();
+
+            if ($local) {
+                $kardexFilas = $this->db->table('kardex k')
+                    ->select('k.idkardex, k.idproducto, k.stockactual')
+                    ->whereIn('k.idproducto', $productosConStockIds)
+                    ->where('k.idlocal', (int) $local['idlocal'])
+                    ->get()
+                    ->getResultArray();
+
+                $idkardexList = array_map(static fn($fila) => (int) $fila['idkardex'], $kardexFilas);
+                $reservasPorKardex = [];
+                if ($idkardexList) {
+                    $reservasFilas = $this->db->table('reservas_stock')
+                        ->select('idkardex, SUM(cantidad) AS total')
+                        ->whereIn('idkardex', $idkardexList)
+                        ->where('estado', 'RESERVADO')
+                        ->groupBy('idkardex')
+                        ->get()
+                        ->getResultArray();
+                    foreach ($reservasFilas as $reserva) {
+                        $reservasPorKardex[(int) $reserva['idkardex']] = (float) $reserva['total'];
+                    }
+                }
+
+                foreach ($kardexFilas as $kardex) {
+                    $reservado = $reservasPorKardex[(int) $kardex['idkardex']] ?? 0.0;
+                    $stockDisponiblePorProducto[(int) $kardex['idproducto']] = round((float) $kardex['stockactual'] - $reservado, 2);
+                }
+            }
+        }
+
+        foreach ($items as &$item) {
+            if ($item['tipo'] === 'SERVICIO') {
+                $item['disponible'] = true;
+            } elseif ($item['tipo'] === 'COMBO') {
+                $componentes = $componentesPorCombo[(int) $item['idproducto']] ?? [];
+                if (!$componentes) {
+                    $item['disponible'] = false;
+                } else {
+                    $item['disponible'] = true;
+                    foreach ($componentes as $comp) {
+                        if ((int) $comp['estado'] !== 1) {
+                            $item['disponible'] = false;
+                            break;
+                        }
+                        if ($comp['tipo'] !== 'SERVICIO' && (int) $comp['controlastock'] === 1) {
+                            $dispComp = $stockDisponiblePorProducto[(int) $comp['idproducto']] ?? null;
+                            $solicitado = round((float) $comp['cantidad'], 2);
+                            if ($dispComp === null || $dispComp <= 0 || $dispComp + 0.00001 < $solicitado) {
+                                $item['disponible'] = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+            } else {
+                if ((int) $item['controlastock'] !== 1) {
+                    $item['disponible'] = true;
+                } else {
+                    $disp = $stockDisponiblePorProducto[(int) $item['idproducto']] ?? null;
+                    $item['disponible'] = $disp !== null && $disp > 0;
+                }
+            }
+        }
+        unset($item);
+
+        return $items;
     }
 
     public function marcas(): array
@@ -125,11 +234,72 @@ class TiendaCatalogoService
 
     public function obtener(int $id): ?array
     {
-        return $this->db->table('productos p')
-            ->select('p.idproducto, p.tipo, p.nombre, p.descripcion, p.modelo, p.precioventa, p.imagen, p.garantiameses, c.idcategoria, c.categoria, m.marca, um.abreviatura AS unidad')
+        $producto = $this->db->table('productos p')
+            ->select('p.idproducto, p.tipo, p.nombre, p.descripcion, p.modelo, p.precioventa, p.imagen, p.garantiameses, p.controlastock, c.idcategoria, c.categoria, m.marca, um.abreviatura AS unidad')
             ->join('categorias c', 'c.idcategoria = p.idcategoria')
             ->join('marcas m', 'm.idmarca = p.idmarca', 'left')
             ->join('unidadesmedida um', 'um.idunidad = p.idunidad', 'left')
             ->where('p.idproducto', $id)->where('p.estado', 1)->get()->getRowArray() ?: null;
+
+        if (!$producto) {
+            return null;
+        }
+
+        $producto = $this->adjuntarDisponibilidad([$producto])[0];
+
+        $candidatosCategoria = $this->db->table('productos p')
+            ->select('p.idproducto, p.tipo, p.nombre, p.precioventa, p.imagen, p.controlastock, c.idcategoria, c.categoria, m.marca, um.abreviatura AS unidad')
+            ->join('categorias c', 'c.idcategoria = p.idcategoria')
+            ->join('marcas m', 'm.idmarca = p.idmarca', 'left')
+            ->join('unidadesmedida um', 'um.idunidad = p.idunidad', 'left')
+            ->where('p.estado', 1)
+            ->where('p.idcategoria', (int) $producto['idcategoria'])
+            ->where('p.idproducto !=', $id)
+            ->orderBy('p.idproducto', 'DESC')
+            ->limit(24)
+            ->get()
+            ->getResultArray();
+        $candidatosCategoria = $this->adjuntarDisponibilidad($candidatosCategoria);
+        $relacionados = array_values(array_filter($candidatosCategoria, static fn($item) => $item['disponible']));
+
+        $relacionadosPorTipo = false;
+        if (!$relacionados) {
+            $candidatosTipo = $this->db->table('productos p')
+                ->select('p.idproducto, p.tipo, p.nombre, p.precioventa, p.imagen, p.controlastock, c.idcategoria, c.categoria, m.marca, um.abreviatura AS unidad')
+                ->join('categorias c', 'c.idcategoria = p.idcategoria')
+                ->join('marcas m', 'm.idmarca = p.idmarca', 'left')
+                ->join('unidadesmedida um', 'um.idunidad = p.idunidad', 'left')
+                ->where('p.estado', 1)
+                ->where('p.tipo', $producto['tipo'])
+                ->where('p.idproducto !=', $id)
+                ->orderBy('p.idproducto', 'DESC')
+                ->limit(24)
+                ->get()
+                ->getResultArray();
+            $candidatosTipo = $this->adjuntarDisponibilidad($candidatosTipo);
+            $disponiblesPorTipo = array_values(array_filter($candidatosTipo, static fn($item) => $item['disponible']));
+            if ($disponiblesPorTipo) {
+                $relacionados = $disponiblesPorTipo;
+                $relacionadosPorTipo = true;
+            } else {
+                $relacionados = $candidatosCategoria ?: $candidatosTipo;
+                $relacionadosPorTipo = !$candidatosCategoria && (bool) $candidatosTipo;
+            }
+        }
+
+        $producto['relacionados'] = array_slice($relacionados, 0, 4);
+        $producto['relacionadosPorTipo'] = $relacionadosPorTipo;
+        $producto['imagenes_adicionales'] = $this->db->table('producto_imagenes')
+            ->select('idproducto_imagen, imagen, orden')
+            ->where('idproducto', $id)
+            ->orderBy('orden')->orderBy('idproducto_imagen')
+            ->get()->getResultArray();
+        $producto['especificaciones'] = $this->db->table('producto_especificaciones')
+            ->select('nombre, valor, orden')
+            ->where('idproducto', $id)
+            ->orderBy('orden')->orderBy('idespecificacion')
+            ->get()->getResultArray();
+
+        return $producto;
     }
 }

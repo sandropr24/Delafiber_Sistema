@@ -2,7 +2,7 @@
 <?= $this->section('styles') ?>
 <link rel="stylesheet" href="<?= base_url('css/pedidos/index.css') ?>?v=<?= filemtime(FCPATH . 'css/pedidos/index.css') ?>"><?= $this->endSection() ?>
 <?= $this->section('contenido') ?>
-<?php if (session()->getFlashdata('pedidoGuardado')): ?><script>
+<?php if (session()->getFlashdata('pedidoGuardado')): ?><script {csp-script-nonce}>
         try {
             sessionStorage.removeItem('pedido-borrador-<?= (int) session('idusuario') ?>');
         } catch (e) {
@@ -122,27 +122,48 @@
                         if (!empty($telefonoLimpio)):
                             $nombreCliente = !empty($datosWeb['nombre_contacto']) ? $datosWeb['nombre_contacto'] : $pedido['cliente'];
                             $modalidadTexto = ['RECOJO' => 'Recojo en tienda', 'DOMICILIO' => 'Entrega a domicilio'][$datosWeb['modalidad'] ?? ''] ?? '';
+                            $totalFmt = number_format((float) $pedido['total'], 2);
+                            $yapeTelefono = trim((string) (env('YAPE_TELEFONO') ?: env('PLIN_TELEFONO') ?: ''));
+                            $enlaceSeguimiento = !empty($pedido['token']) ? base_url('seguimiento/' . $pedido['token']) : '';
 
-                            $lineas = [];
-                            $lineas[] = "*DELAFIBER*";
-                            $lineas[] = "Hola *{$nombreCliente}*, tu pedido *{$pedido['codigo']}* ha sido confirmado.";
+                            $lineas = [
+                                "*DELAFIBER*",
+                                "",
+                                "Hola *{$nombreCliente}*, te confirmamos tu pedido *{$pedido['codigo']}* 📦",
+                            ];
+
                             if ($modalidadTexto !== '') {
-                                $lineas[] = "Modalidad: {$modalidadTexto}";
+                                $lineas[] = "🚚 *Modalidad:* {$modalidadTexto}";
                             }
+
                             $lineas[] = "";
-                            $lineas[] = "Producto - Cantidad - Precio";
+                            $lineas[] = "📦 *Detalle del pedido:*";
 
                             foreach ($detalles as $d) {
                                 $cant = (int) $d['cantidad'];
                                 $importe = number_format(round((float) $d['cantidad'] * (float) $d['preciounitario'], 2), 2);
-                                $lineas[] = "• {$d['nombre']} (x{$cant}) S/ {$importe}";
+                                $lineas[] = "• {$d['nombre']} (x{$cant}) — *S/ {$importe}*";
                             }
 
-                            $totalFmt = number_format((float) $pedido['total'], 2);
                             $lineas[] = "";
-                            $lineas[] = "*Total S/ {$totalFmt}*";
+                            $lineas[] = "💰 *Total a pagar: S/ {$totalFmt}*";
                             $lineas[] = "";
-                            $lineas[] = "Para coordinar el pago y la entrega de tu pedido, comunícate con DELAFIBER.";
+                            $lineas[] = "📲 *Pago rápido con Yape / Plin:*";
+                            if ($yapeTelefono !== '') {
+                                $lineas[] = "• Número Yape / Plin: *{$yapeTelefono}*";
+                                $lineas[] = "• Envíanos tu captura de pago por este chat para confirmar y agilizar la entrega.";
+                            } else {
+                                $lineas[] = "• Coordina tu pago por *Yape o Plin* con nosotros y envíanos la captura por este chat para agilizar la entrega.";
+                            }
+
+                            if ($enlaceSeguimiento !== '') {
+                                $lineas[] = "";
+                                $lineas[] = "🔎 *Sigue tu pedido en tiempo real:*";
+                                $lineas[] = $enlaceSeguimiento;
+                            }
+
+                            $lineas[] = "";
+                            $lineas[] = "Quedamos atentos para coordinar tu entrega. ¡Gracias por elegir *DELAFIBER*!";
 
                             $whatsappUrl = "https://api.whatsapp.com/send?phone={$telefonoLimpio}&text=" . rawurlencode(implode("\n", $lineas));
                         ?>
