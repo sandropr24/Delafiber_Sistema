@@ -21,8 +21,27 @@
     <?php endif; ?>
 
     <div class="card border rounded-3 overflow-hidden shadow-sm" style="border-color: #e0e0e0 !important;">
+        <div class="card-header bg-white py-3">
+            <form action="<?= base_url('admin/clientes') ?>" method="get" role="search" class="row g-2 align-items-center" data-busqueda-en-vivo data-tabla="#tablaClientes">
+                <div class="col-12 col-md">
+                    <label class="visually-hidden" for="buscarCliente">Buscar clientes</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search" aria-hidden="true"></i></span>
+                        <input type="search" class="form-control border-start-0" id="buscarCliente" name="q" value="<?= esc($busqueda, 'attr') ?>" maxlength="100" placeholder="Buscar por nombre, documento, teléfono o correo electrónico">
+                    </div>
+                </div>
+                <div class="col-12 col-md-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search me-1" aria-hidden="true"></i> Buscar
+                    </button>
+                    <?php if ($busqueda !== ''): ?>
+                        <a href="<?= base_url('admin/clientes') ?>" class="btn btn-outline-secondary">Limpiar</a>
+                    <?php endif; ?>
+                </div>
+            </form>
+        </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0" id="tablaClientes">
                 <thead class="table-light">
                     <tr class="small text-uppercase text-secondary">
                         <th class="ps-4" style="width: 60px;">#</th>
@@ -36,13 +55,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($clientes)): ?>
-                        <tr>
-                            <td colspan="8" class="text-center text-muted py-4">No hay clientes registrados en el sistema.</td>
-                        </tr>
-                    <?php else: ?>
+                    <?php if (!empty($clientes)): ?>
                         <?php foreach ($clientes as $i => $c): ?>
-                            <tr>
+                            <tr data-fila-busqueda>
                                 <td class="ps-4 text-muted small"><?= $i + 1 ?></td>
                                 <td>
                                     <div class="fw-semibold text-dark">
@@ -80,6 +95,17 @@
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
+                    <tr data-fila-vacia <?= !empty($clientes) ? 'class="d-none"' : '' ?>>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            <span data-mensaje-vacio data-mensaje-inicial="<?= empty($clientes) && $busqueda === '' ? 'No hay clientes registrados en el sistema.' : '' ?>">
+                                <?php if (empty($clientes) && $busqueda === ''): ?>
+                                    No hay clientes registrados en el sistema.
+                                <?php elseif (empty($clientes)): ?>
+                                    No se encontraron clientes para “<?= esc($busqueda) ?>”.
+                                <?php endif; ?>
+                            </span>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -152,5 +178,6 @@
 
 <?= $this->section('scripts') ?>
 <div id="clienteConfig" data-form="<?= esc(json_encode($formCliente ?? []), 'attr') ?>"></div>
+<script src="<?= base_url('js/directorio/busqueda-en-vivo.js') ?>?v=<?= filemtime(FCPATH . 'js/directorio/busqueda-en-vivo.js') ?>"></script>
 <script src="<?= base_url('js/clientes/index.js') ?>?v=<?= filemtime(FCPATH . 'js/clientes/index.js') ?>"></script>
 <?= $this->endSection() ?>

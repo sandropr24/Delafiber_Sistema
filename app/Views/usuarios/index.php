@@ -202,7 +202,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>
+<script {csp-script-nonce}>
     const BASE_URL = "<?= base_url() ?>";
 </script>
 <script src="<?= base_url('js/usuarios/crear.js') ?>"></script>

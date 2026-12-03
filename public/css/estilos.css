@@ -8,6 +8,29 @@
   --sidebar-active: #ff2b50;
   --topbar-bg: #ffffff;
   --body-bg: #f8fafc;
+  --overlay-viewport-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --overlay-viewport-height: 100dvh;
+  }
+}
+
+/* Mantiene la densidad equivalente al zoom 80% sin reducir la interfaz móvil. */
+@media (min-width: 992px) {
+  :root {
+    --overlay-viewport-height: 125vh;
+  }
+
+  html {
+    background: var(--body-bg);
+    zoom: 0.8;
+  }
+
+  body {
+    min-height: 125vh;
+  }
 }
 
 body {
@@ -22,7 +45,7 @@ body {
 }
 
 #sidebar {
-  width: 260px;
+  width: 240px;
   min-height: 100vh;
   background: linear-gradient(
     180deg,
@@ -54,11 +77,11 @@ body {
 }
 
 .nav-section-title {
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
   font-weight: 700;
   letter-spacing: 1.2px;
-  padding: 22px 20px 6px 20px;
+  padding: 14px 20px 4px;
   color: #64748b;
 }
 
@@ -66,10 +89,10 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 20px;
+  padding: 8px 20px;
   color: #cbd5e1;
   text-decoration: none;
-  font-size: 0.9rem;
+  font-size: 0.96rem;
   font-weight: 500;
   transition: all 0.15s ease-in-out;
   border-left: 4px solid transparent;
@@ -104,7 +127,7 @@ body {
 }
 
 #main-content {
-  margin-left: 260px;
+  margin-left: 240px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -122,6 +145,156 @@ body {
   position: sticky;
   top: 0;
   z-index: 1030;
+}
+
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 4px 11px 4px 5px;
+  border: 1px solid #e3e7ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #1e293b;
+  text-align: left;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.user-menu-trigger:hover,
+.user-menu.show .user-menu-trigger {
+  border-color: #d7c8e3;
+  background: #fdfbff;
+  box-shadow: 0 3px 12px rgba(50, 0, 90, 0.08);
+}
+
+.user-menu-trigger:focus-visible {
+  outline: 3px solid rgba(255, 43, 80, 0.32);
+  outline-offset: 2px;
+}
+
+.user-menu-avatar,
+.user-menu-details-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #f8eefe, #eee4f6);
+  color: var(--brand-purple);
+}
+
+.user-menu-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 1.05rem;
+}
+
+.user-menu-copy,
+.user-menu-details-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.user-menu-name {
+  max-width: 140px;
+  overflow: hidden;
+  color: #1e293b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-role {
+  width: fit-content;
+  padding: 2px 6px;
+  border: 1px solid #f5d5df;
+  border-radius: 999px;
+  background: #fff4f7;
+  color: #a51f45;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.user-menu-chevron {
+  margin-left: 1px;
+  color: #7b8494;
+  font-size: 0.65rem;
+  transition: transform 0.16s ease;
+}
+
+.user-menu.show .user-menu-chevron {
+  transform: rotate(180deg);
+}
+
+.user-menu-dropdown {
+  min-width: 250px;
+  margin-top: 9px !important;
+  padding: 7px;
+  border: 1px solid #e8e4ed;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(26, 13, 43, 0.14);
+}
+
+.user-menu-details {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 5px;
+  padding: 9px 8px 12px;
+  border-bottom: 1px solid #eeeaf2;
+}
+
+.user-menu-details-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 1.15rem;
+}
+
+.user-menu-details-name {
+  overflow: hidden;
+  color: #1e293b;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-email {
+  overflow: hidden;
+  color: #738092;
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-logout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #b42345;
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.user-menu-logout:hover,
+.user-menu-logout:focus-visible {
+  background: #fff1f4;
+  color: #9f1239;
+}
+
+.user-menu-logout i {
+  font-size: 1rem;
 }
 
 .content-area {
@@ -165,12 +338,19 @@ body {
 
 @media (max-width: 991.98px) {
   #sidebar {
-    margin-left: -260px;
+    margin-left: -240px;
   }
   #sidebar.show {
     margin-left: 0;
   }
   #main-content {
     margin-left: 0;
+  }
+}
+
+@media (min-width: 992px) {
+  #sidebar,
+  #main-content {
+    min-height: 125vh;
   }
 }

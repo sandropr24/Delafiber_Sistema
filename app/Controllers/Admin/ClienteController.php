@@ -17,10 +17,29 @@ class ClienteController extends BaseController
 
     public function index(): string
     {
-        $clientes = $this->personaModel->builder()
+        $busqueda = $this->request->getGet('q');
+        $busqueda = is_string($busqueda) ? mb_substr(trim($busqueda), 0, 100) : '';
+
+        $consulta = $this->personaModel->builder()
             ->whereNotIn('idpersona', static function ($builder) {
                 return $builder->select('idpersona')->from('usuarios');
-            })
+            });
+
+        if ($busqueda !== '') {
+            $consulta->groupStart()
+                ->like('nombres', $busqueda)
+                ->orLike('apellidos', $busqueda)
+                ->orLike('razonsocial', $busqueda)
+                ->orLike("CONCAT_WS(' ', nombres, apellidos)", $busqueda)
+                ->orLike('tipodoc', $busqueda)
+                ->orLike('numerodoc', $busqueda)
+                ->orLike('telefono', $busqueda)
+                ->orLike('email', $busqueda)
+                ->orLike('direccion', $busqueda)
+                ->groupEnd();
+        }
+
+        $clientes = $consulta
             ->orderBy('idpersona', 'DESC')
             ->get()
             ->getResultArray();
@@ -28,6 +47,7 @@ class ClienteController extends BaseController
         $data = [
             'titulo'   => 'Gestión de Clientes',
             'clientes' => $clientes,
+            'busqueda' => $busqueda,
             'formCliente' => $this->formularioAnterior(),
         ];
 

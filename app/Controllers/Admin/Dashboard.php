@@ -23,6 +23,16 @@ class Dashboard extends BaseController
             ->where('stockactual <= minima', null, false)
             ->where('minima >', 0)->countAllResults();
 
+        $productosStockCritico = $db->table('kardex k')
+            ->select('k.idkardex, k.stockactual, k.minima, k.maxima, p.nombre AS producto, l.nombrelocal AS local')
+            ->join('productos p', 'p.idproducto = k.idproducto')
+            ->join('locales l', 'l.idlocal = k.idlocal')
+            ->where('k.stockactual <= k.minima', null, false)
+            ->where('k.minima >', 0)
+            ->orderBy('(k.stockactual - k.minima)', 'ASC', false)
+            ->limit(5)
+            ->get()->getResultArray();
+
         $totalProductos = $db->table('productos')
             ->where('estado', 1)->countAllResults();
 
@@ -77,6 +87,7 @@ class Dashboard extends BaseController
             'rol' => session()->get('rol'),
             'totalVentasHoy' => (float) ($ventasHoy['monto_hoy'] ?? 0),
             'stockCritico' => $stockCritico,
+            'productosStockCritico' => $productosStockCritico,
             'totalProductos' => $totalProductos,
             'cotizacionesPendientes' => $cotizacionesPendientes,
             'entregasPendientes' => $entregasPendientes,

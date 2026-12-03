@@ -7,10 +7,11 @@
     <title><?= esc($titulo ?? 'Inicio') ?> - Delafiber Gestión</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
-    <link href="<?= base_url('css/estilos.css') ?>" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.css" rel="stylesheet" integrity="sha384-9zhnRArCpusIVIudEVdI3QmXKH9nCjEGc2rNvdcQ1utx3a3zbLtW3rBOeJ2PvupL" crossorigin="anonymous">
+    <link href="<?= base_url('css/estilos.css') ?>?v=<?= filemtime(FCPATH . 'css/estilos.css') ?>" rel="stylesheet">
     <link rel="icon" href="<?= base_url('img/faviconDela.jpg') ?>">
 
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.js" integrity="sha384-ueC9FHE/gdG6Xjlev9kT8QDLO/Yskgm0nfhNXN+N1odFWNO4nxt2I0gz5PsbkJs2" crossorigin="anonymous"></script>
 
     <?= $this->renderSection('styles') ?>
     <link href="<?= base_url('css/interfaz.css') ?>?v=<?= filemtime(FCPATH . 'css/interfaz.css') ?>" rel="stylesheet">
@@ -142,27 +143,29 @@
 
                 <div class="d-flex align-items-center gap-3">
                     <?php if (session()->get('idusuario')): ?>
-                        <div class="text-end d-none d-sm-block">
-                            <div class="fw-semibold text-dark" style="font-size: 0.88rem;"><?= esc($userName) ?></div>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.72rem;">
-                                <?= esc($userRol) ?>
-                            </span>
-                        </div>
-                        <div class="dropdown">
-                            <button class="btn btn-light rounded-circle border p-0 dropdown-toggle" type="button" data-bs-toggle="dropdown" style="width: 38px; height: 38px;">
-                                <i class="bi bi-person-fill fs-5 text-secondary"></i>
+                        <div class="dropdown user-menu">
+                            <button class="user-menu-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Abrir menú de usuario">
+                                <span class="user-menu-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span>
+                                <span class="user-menu-copy">
+                                    <span class="user-menu-name"><?= esc($userName) ?></span>
+                                    <span class="user-menu-role"><?= esc($userRol) ?></span>
+                                </span>
+                                <i class="bi bi-chevron-down user-menu-chevron" aria-hidden="true"></i>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-2 mt-2" style="min-width: 220px; border-radius: 10px;">
-                                <li class="px-3 py-2 border-bottom mb-1">
-                                    <span class="d-block fw-bold text-dark small"><?= esc($userName) ?></span>
-                                    <span class="text-muted small text-truncate d-block" style="font-size: 0.8rem;"><?= esc($userEmail) ?></span>
+                            <ul class="dropdown-menu dropdown-menu-end user-menu-dropdown">
+                                <li class="user-menu-details">
+                                    <span class="user-menu-details-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span>
+                                    <span class="user-menu-details-copy">
+                                        <span class="user-menu-details-name"><?= esc($userName) ?></span>
+                                        <span class="user-menu-email"><?= esc($userEmail) ?></span>
+                                    </span>
                                 </li>
                                 <li>
                                     <form action="<?= base_url('admin/logout') ?>" method="post">
                                         <?= csrf_field() ?>
-                                        <button class="dropdown-item py-2 px-3 text-danger d-flex align-items-center gap-2" type="submit">
-                                            <i class="bi bi-box-arrow-right fs-5"></i>
-                                            <span class="fw-semibold small">Cerrar Sesión</span>
+                                        <button class="dropdown-item user-menu-logout" type="submit">
+                                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                            <span>Cerrar sesión</span>
                                         </button>
                                     </form>
                                 </li>
@@ -203,9 +206,10 @@
             </footer>
         </div>
     </div>
+    <?= $this->renderSection('modales') ?>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
-    <script>
+    <script {csp-script-nonce}>
         const toggleBtn = document.getElementById('sidebarToggle');
         const sidebar = document.getElementById('sidebar');
         if (toggleBtn && sidebar) {

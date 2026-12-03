@@ -123,7 +123,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>
+<script {csp-script-nonce}>
     function limpiarFormulario() {
         document.getElementById('modalTitulo').textContent = 'Nuevo Local';
         document.getElementById('idlocal').value = '';

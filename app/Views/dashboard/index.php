@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('styles') ?>
-<link rel="stylesheet" href="<?= base_url('css/dashboard.css') ?>">
+<link rel="stylesheet" href="<?= base_url('css/dashboard.css') ?>?v=<?= is_file(FCPATH . 'css/dashboard.css') ? filemtime(FCPATH . 'css/dashboard.css') : time() ?>">
 <?= $this->endSection() ?>
 
 <?= $this->section('contenido') ?>
@@ -56,7 +56,11 @@ $indicadores = [
                     <i class="bi bi-graph-up-arrow df-accent"></i>
                 </div>
                 <div class="df-chart">
-                    <canvas id="dfVentasChart"></canvas>
+                    <canvas
+                        id="dfVentasChart"
+                        data-dias="<?= htmlspecialchars(json_encode($graficoDias ?? [], JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>"
+                        data-montos="<?= htmlspecialchars(json_encode($graficoMontos ?? [], JSON_NUMERIC_CHECK), ENT_QUOTES, 'UTF-8') ?>">
+                    </canvas>
                 </div>
             </div>
         </div>
@@ -101,8 +105,45 @@ $indicadores = [
             <a href="<?= base_url('admin/ventas') ?>" class="df-action"><i class="bi bi-cart-plus me-1"></i> Ventas</a>
             <a href="<?= base_url('admin/productos') ?>" class="df-action"><i class="bi bi-box-seam me-1"></i> Productos</a>
             <a href="<?= base_url('admin/entregas') ?>" class="df-action"><i class="bi bi-truck me-1"></i> Entregas</a>
+            <a href="<?= base_url('admin/kardex') ?>" class="df-action"><i class="bi bi-exclamation-triangle me-1"></i> Stock crítico</a>
         </div>
     </div>
+
+    <?php if (!empty($productosStockCritico)): ?>
+        <div class="df-card overflow-hidden mb-3">
+            <div class="p-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="df-heading mb-1">Productos con stock crítico</h5>
+                    <div class="df-sub">Stock menor o igual al mínimo configurado</div>
+                </div>
+                <a href="<?= base_url('admin/kardex') ?>" class="df-link">Ver Kardex <i class="bi bi-arrow-right"></i></a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Producto</th>
+                            <th>Almacén</th>
+                            <th class="text-center">Mínimo</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center pe-3">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($productosStockCritico as $item): ?>
+                            <tr>
+                                <td class="ps-3 fw-semibold"><?= esc($item['producto']) ?></td>
+                                <td><?= esc($item['local']) ?></td>
+                                <td class="text-center"><?= number_format((float) $item['minima'], 2) ?></td>
+                                <td class="text-center fw-bold text-danger"><?= number_format((float) $item['stockactual'], 2) ?></td>
+                                <td class="text-center pe-3"><span class="badge bg-danger-subtle text-danger border border-danger-subtle">Stock crítico</span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <div class="df-card overflow-hidden mb-3">
         <div class="p-3 d-flex justify-content-between align-items-center">
@@ -157,63 +198,6 @@ $indicadores = [
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const canvas = document.getElementById('dfVentasChart');
-
-        if (!canvas || typeof Chart === 'undefined') {
-            return;
-        }
-
-        const dias = <?= json_encode($graficoDias ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-        const montos = <?= json_encode($graficoMontos ?? [], JSON_NUMERIC_CHECK) ?>;
-
-        new Chart(canvas, {
-            type: 'line',
-            data: {
-                labels: dias,
-                datasets: [{
-                    label: 'Ventas (S/)',
-                    data: montos,
-                    borderColor: '#ff254b',
-                    backgroundColor: 'rgba(255, 37, 75, 0.09)',
-                    fill: true,
-                    tension: 0.35,
-                    pointRadius: 4,
-                    pointBackgroundColor: '#ff254b'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        display: false
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function(contexto) {
-                                return 'S/ ' + Number(contexto.parsed.y).toFixed(2);
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        grid: {
-                            color: '#f0edf2'
-                        }
-                    },
-                    x: {
-                        grid: {
-                            display: false
-                        }
-                    }
-                }
-            }
-        });
-    });
-</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" {csp-script-nonce}></script>
+<script src="<?= base_url('js/dashboard/index.js') ?>?v=<?= is_file(FCPATH . 'js/dashboard/index.js') ? filemtime(FCPATH . 'js/dashboard/index.js') : time() ?>" {csp-script-nonce}></script>
 <?= $this->endSection() ?>
