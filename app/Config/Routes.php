@@ -11,21 +11,21 @@ $routes->post('carrito/agregar', 'TiendaController::agregarCarrito', ['filter' =
 $routes->post('carrito/actualizar', 'TiendaController::actualizarCarrito', ['filter' => 'throttle:cart-update,30,60']);
 $routes->post('carrito/eliminar/(:num)', 'TiendaController::eliminarCarrito/$1');
 $routes->get('checkout', 'TiendaController::checkout');
-$routes->post('checkout', 'TiendaController::confirmarCheckout', ['filter' => ['throttle:checkout-ip,5,600', 'throttle:checkout-email,3,3600,email']]);
+$routes->post('checkout', 'TiendaController::confirmarCheckout', ['filter' => ['throttle:checkout-ip,5,600', 'throttleemail:checkout-email,3,3600,email']]);
 $routes->get('seguimiento/(:segment)', 'TiendaController::seguimiento/$1');
 $routes->get('cliente/login', 'TiendaController::login');
-$routes->post('cliente/login', 'TiendaController::autenticar');
+$routes->post('cliente/login', 'TiendaController::autenticar', ['filter' => 'throttle:cliente-login,10,900']);
 $routes->get('cliente/registro', 'TiendaController::registro');
 $routes->post('cliente/registro', 'TiendaController::registrar', ['filter' => 'throttle:register-ip,5,3600']);
-$routes->get('cliente/verificar/(:segment)', 'TiendaController::verificar/$1');
 $routes->get('cuenta', 'TiendaController::cuenta');
+$routes->get('cuenta/pedido/(:segment)', 'CuentaController::detallePedido/$1');
 $routes->post('cliente/logout', 'TiendaController::logout');
 
 
 $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static function ($routes) {
 
     $routes->get('login', 'Auth::login');
-    $routes->post('login', 'Auth::autenticar');
+    $routes->post('login', 'Auth::autenticar', ['filter' => 'throttle:admin-login,10,900']);
     $routes->post('logout', 'Auth::logout', ['filter' => 'auth']);
 
     $routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth:Administrador,Operador,Vendedor']);
@@ -71,6 +71,7 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('crear', 'GarantiaController::crear', ['filter' => 'auth:Administrador,Operador']);
         $routes->post('guardar', 'GarantiaController::guardar', ['filter' => 'auth:Administrador,Operador']);
         $routes->post('cambiar-estado/(:num)', 'GarantiaController::cambiarEstado/$1', ['filter' => 'auth:Administrador,Operador']);
+        $routes->post('aprobar-trabajo-tecnico/(:num)', 'ServicioController::desdeGarantia/$1', ['filter' => 'auth:Administrador,Operador']);
     });
 
     $routes->group('servicios', ['filter' => 'auth'], static function ($routes) {
@@ -84,6 +85,8 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('detalles/(:num)', 'ServicioController::detalles/$1');
         $routes->post('reprogramar/(:num)', 'ServicioController::reprogramar/$1');
         $routes->post('cambiar-estado/(:num)', 'ServicioController::cambiarEstado/$1');
+        $routes->post('guardar-ficha/(:num)', 'ServicioController::guardarFicha/$1');
+        $routes->post('cobrar/(:num)', 'ServicioController::cobrar/$1');
         $routes->post('registrar-material/(:num)', 'ServicioController::registrarMaterial/$1');
         $routes->post('anular-material/(:num)/(:num)', 'ServicioController::anularMaterial/$1/$2');
     });
@@ -167,9 +170,10 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
     });
 
     $routes->group('kardex', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {
-     $routes->get('buscar_tabla', 'KardexController::buscar_tabla');
+        $routes->get('buscar_tabla', 'KardexController::buscar_tabla');
         $routes->get('', 'KardexController::index');
         $routes->get('historial/(:num)', 'KardexController::historial/$1');
+        $routes->post('limites/(:num)', 'KardexController::actualizarLimites/$1', ['filter' => 'auth:Administrador']);
     });
 
     $routes->group('entregas', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {

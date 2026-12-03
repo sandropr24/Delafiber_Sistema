@@ -53,9 +53,9 @@ class UsuarioModel extends Model
    {
       if (isset($data['data']['claveacceso']) && !empty($data['data']['claveacceso'])) {
          $info = password_get_info($data['data']['claveacceso']);
-         if ($info['algo'] === 0) {
-            $data['data']['claveacceso'] = password_hash($data['data']['claveacceso'], PASSWORD_BCRYPT);
-         }
+          if (($info['algoName'] ?? 'unknown') === 'unknown') {
+             $data['data']['claveacceso'] = password_hash($data['data']['claveacceso'], PASSWORD_BCRYPT);
+          }
       }
       return $data;
    }

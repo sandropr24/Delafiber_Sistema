@@ -37,6 +37,7 @@ class Filters extends BaseFilters
         'auth'          => \App\Filters\AuthFilter::class,
         'productionsecurity' => \App\Filters\ProductionSecurityFilter::class,
         'throttle' => \App\Filters\ThrottleFilter::class,
+        'throttleemail' => \App\Filters\ThrottleFilter::class,
     ];
 
     /**

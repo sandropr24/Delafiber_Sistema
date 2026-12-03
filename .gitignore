@@ -127,3 +127,18 @@ _modules/*
 
 public/uploads/*
 !public/uploads/.gitkeep
+
+#-------------------------
+# Reglas adicionales integradas (Seguridad, Backups y Pruebas)
+#-------------------------
+.env*
+**/voucher/
+**/vouchers/
+.phpunit.cache/
+/tmp/
+/backups/
+*.sql
+*.sql.gz
+*.[zZ][iI][pP]
+auditoria_tecnica_*.pdf
+.antygravityignore
