@@ -26,10 +26,28 @@ class KardexController extends BaseController
 
     public function index()
     {
+        $transferenciasPendientes = [];
+        if (in_array(session()->get('rol'), ['Administrador', 'Operador'], true)) {
+            $transferenciasPendientes = db_connect()->table('transferencias_stock ts')
+                ->select('ts.idtransferencia, ts.cantidad, ts.fecha, p.nombre AS producto, um.abreviatura AS unidad, lo.nombrelocal AS origen, ld.nombrelocal AS destino')
+                ->join('kardex ko', 'ko.idkardex = ts.idkardex_origen')
+                ->join('kardex kd', 'kd.idkardex = ts.idkardex_destino')
+                ->join('productos p', 'p.idproducto = ko.idproducto')
+                ->join('unidadesmedida um', 'um.idunidad = p.idunidad', 'left')
+                ->join('locales lo', 'lo.idlocal = ko.idlocal')
+                ->join('locales ld', 'ld.idlocal = kd.idlocal')
+                ->join('usuario_local ul', 'ul.idlocal = kd.idlocal')
+                ->where('ul.idusuario', (int) session()->get('idusuario'))
+                ->where('ts.estado', 'PENDIENTE')
+                ->orderBy('ts.fecha', 'ASC')
+                ->get()->getResultArray();
+        }
+
         $data = [
             'titulo'  => 'Control de Inventario - Saldos Actuales',
             'stock'   => $this->kardexModel->obtenerStockGeneral(),
             'locales' => $this->localModel->orderBy('nombrelocal', 'ASC')->findAll(),
+            'transferenciasPendientes' => $transferenciasPendientes,
             'productosTransferibles' => db_connect()->table('productos p')
                 ->select('p.idproducto, p.nombre, um.abreviatura AS unidad')
                 ->join('unidadesmedida um', 'um.idunidad = p.idunidad', 'left')
@@ -54,10 +72,10 @@ class KardexController extends BaseController
                 (int) session()->get('idusuario')
             );
             $mensaje = 'Traspaso #' . $resultado['idtransferencia'] . ': ' .
-                $resultado['cantidad'] . ' de ' . $resultado['producto'] . ' trasladado de ' .
-                $resultado['origen'] . ' a ' . $resultado['destino'] . '.';
+                $resultado['cantidad'] . ' de ' . $resultado['producto'] . ' enviado de ' .
+                $resultado['origen'] . ' a ' . $resultado['destino'] . '. Queda pendiente de recepción.';
             if ($resultado['series']) {
-                $mensaje .= ' Números de serie trasladados: ' . implode(', ', $resultado['series']) . '.';
+                $mensaje .= ' Series en tránsito: ' . implode(', ', $resultado['series']) . '.';
             }
 
             return redirect()->to(base_url('admin/kardex'))->with('mensaje', $mensaje);
@@ -67,6 +85,26 @@ class KardexController extends BaseController
             log_message('error', 'Error al transferir stock: {message}', ['message' => $e->getMessage()]);
             return redirect()->to(base_url('admin/kardex'))
                 ->with('error', 'No se pudo completar el traspaso. Revisa el historial de errores del sistema.');
+        }
+    }
+
+    public function confirmarRecepcion(int $idTransferencia)
+    {
+        try {
+            $resultado = (new StockTransferService())->confirmarRecepcion(
+                $idTransferencia,
+                (int) session()->get('idusuario')
+            );
+            $mensaje = 'Traspaso #' . $idTransferencia . ': recepción de ' . $resultado['cantidad'] . ' de ' .
+                $resultado['producto'] . ' confirmada en ' . $resultado['destino'] . '.';
+
+            return redirect()->to(base_url('admin/kardex'))->with('mensaje', $mensaje);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->to(base_url('admin/kardex'))->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            log_message('error', 'Error al confirmar recepción de stock: {message}', ['message' => $e->getMessage()]);
+            return redirect()->to(base_url('admin/kardex'))
+                ->with('error', 'No se pudo confirmar la recepción. Revisa el historial de errores del sistema.');
         }
     }
 

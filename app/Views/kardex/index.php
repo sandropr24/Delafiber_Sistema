@@ -24,7 +24,7 @@ $error = session()->getFlashdata('error');
     <div class="df-page-heading">
         <div>
             <h1 class="h3 fw-bold text-dark mb-1"><?= esc($titulo) ?></h1>
-            <p class="text-muted small mb-0">Visualización en tiempo real de existencias, costos promedio y stock por almacén.</p>
+            <p class="text-muted small mb-0">El inventario se actualiza automáticamente cada 15 segundos.</p>
         </div>
         <?php if (in_array(session()->get('rol'), ['Administrador', 'Operador'], true)): ?>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalTransferenciaStock">
@@ -45,11 +45,62 @@ $error = session()->getFlashdata('error');
         </div>
     <?php endif; ?>
 
+    <?php if (in_array(session()->get('rol'), ['Administrador', 'Operador'], true)): ?>
+        <div class="card border rounded-3 shadow-sm mb-4">
+            <div class="card-header py-3 px-4 bg-light">
+                <h6 class="m-0 fw-bold text-dark">
+                    <i class="bi bi-hourglass-split text-warning me-2" aria-hidden="true"></i>
+                    Transferencias pendientes de recepción
+                    <span class="badge bg-warning text-dark ms-1"><?= count($transferenciasPendientes) ?></span>
+                </h6>
+            </div>
+            <?php if ($transferenciasPendientes): ?>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="text-uppercase fs-7 text-secondary" style="background-color: #f8f9fa;">
+                            <tr>
+                                <th class="py-3 px-4">Traspaso</th>
+                                <th class="py-3">Producto</th>
+                                <th class="py-3 text-center">Cantidad</th>
+                                <th class="py-3">Origen</th>
+                                <th class="py-3">Destino</th>
+                                <th class="py-3">Enviado</th>
+                                <th class="py-3 text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($transferenciasPendientes as $transferencia): ?>
+                                <tr>
+                                    <td class="px-4 fw-semibold">#<?= (int) $transferencia['idtransferencia'] ?></td>
+                                    <td><?= esc($transferencia['producto']) ?></td>
+                                    <td class="text-center"><?= esc($formatearCantidad($transferencia['cantidad'], $transferencia['unidad'] ?? '')) ?></td>
+                                    <td><?= esc($transferencia['origen']) ?></td>
+                                    <td><?= esc($transferencia['destino']) ?></td>
+                                    <td><?= esc(date('d/m/Y H:i', strtotime($transferencia['fecha']))) ?></td>
+                                    <td class="text-center">
+                                        <form method="post" action="<?= base_url('admin/kardex/confirmar-recepcion/' . (int) $transferencia['idtransferencia']) ?>">
+                                            <?= csrf_field() ?>
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Confirmar recepción
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="card-body text-muted small">No hay transferencias pendientes para tus locales.</div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-primary border-4">
                 <div class="text-muted small text-uppercase fw-semibold">Total Registros</div>
-                <div class="h4 fw-bold text-dark mb-0 mt-1"><?= !empty($stock) ? count($stock) : 0 ?></div>
+                <div class="h4 fw-bold text-dark mb-0 mt-1" id="contadorRegistrosKardex"><?= !empty($stock) ? count($stock) : 0 ?></div>
             </div>
         </div>
         <div class="col-md-4">
@@ -71,7 +122,7 @@ $error = session()->getFlashdata('error');
         <div class="col-md-4">
             <div class="card border-0 shadow-sm rounded-3 p-3 bg-white border-start border-success border-4">
                 <div class="text-muted small text-uppercase fw-semibold">Valor Total Inventario</div>
-                <div class="h4 fw-bold text-success mb-0 mt-1">
+                <div class="h4 fw-bold text-success mb-0 mt-1" id="valorTotalInventario">
                     <?php
                     $totalValor = 0;
                     if (!empty($stock)) {
@@ -238,13 +289,13 @@ $error = session()->getFlashdata('error');
                             min="0.01" max="99999999.99" step="0.01" value="<?= esc(old('cantidad')) ?>" required>
                     </div>
                     <div class="alert alert-info small mt-3 mb-0">
-                        Solo se trasladará stock disponible, sin afectar unidades reservadas. En productos con serie,
-                        los números trasladados aparecerán en la confirmación.
+                        Solo se enviará stock disponible, sin afectar unidades reservadas. El stock se descontará del origen
+                        y quedará pendiente; el destino lo recibirá en su Kardex cuando confirme la recepción.
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Confirmar transferencia</button>
+                    <button type="submit" class="btn btn-primary">Enviar transferencia</button>
                 </div>
             </form>
         </div>

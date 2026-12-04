@@ -148,25 +148,10 @@ final class StockTransferService
             }
 
             $stockOrigenNuevo = round((float) $origen['stockactual'] - (float) $cantidad, 2);
-            $stockDestinoAnterior = (float) $destino['stockactual'];
-            $stockDestinoNuevo = round($stockDestinoAnterior + (float) $cantidad, 2);
-            if ($stockDestinoNuevo > 99999999.99) {
-                throw new InvalidArgumentException('El stock del local de destino superaría el máximo permitido.');
-            }
             $costoOrigen = (float) $origen['costopromedio'];
-            $costoDestino = $stockDestinoNuevo > 0
-                ? (($stockDestinoAnterior * (float) $destino['costopromedio']) + ((float) $cantidad * $costoOrigen)) / $stockDestinoNuevo
-                : $costoOrigen;
-            $costoDestino = number_format($costoDestino, 4, '.', '');
 
             if (!$this->db->table('kardex')->where('idkardex', $idKardexOrigen)->update(['stockactual' => $stockOrigenNuevo])) {
                 throw new RuntimeException('No se pudo descontar el stock del local de origen.');
-            }
-            if (!$this->db->table('kardex')->where('idkardex', $idKardexDestino)->update([
-                'stockactual' => $stockDestinoNuevo,
-                'costopromedio' => $costoDestino,
-            ])) {
-                throw new RuntimeException('No se pudo sumar el stock del local de destino.');
             }
 
             $fecha = date('Y-m-d H:i:s');
@@ -177,47 +162,55 @@ final class StockTransferService
                 'cantidad' => $cantidad,
                 'costo_unitario' => number_format($costoOrigen, 4, '.', ''),
                 'fecha' => $fecha,
-                'series_json' => $series ? json_encode(array_column($series, 'numeroserie'), JSON_THROW_ON_ERROR) : null,
+                'estado' => 'PENDIENTE',
+                'series_json' => $series ? json_encode(array_map('intval', array_column($series, 'idserie')), JSON_THROW_ON_ERROR) : null,
             ]);
             $idTransferencia = (int) $this->db->insertID();
             if ($idTransferencia <= 0) {
                 throw new RuntimeException('No se pudo registrar la transferencia.');
             }
 
+            $usuariosDestino = $this->db->table('usuario_local ul')
+                ->select('ul.idusuario')
+                ->join('usuarios u', 'u.idusuario = ul.idusuario')
+                ->where('ul.idlocal', $idDestino)
+                ->where('u.estado', 1)
+                ->where('ul.idusuario !=', $idUsuario)
+                ->get()->getResultArray();
+            $notificaciones = new NotificationService($this->db);
+            foreach ($usuariosDestino as $usuarioDestino) {
+                $notificaciones->crear(
+                    (int) $usuarioDestino['idusuario'],
+                    NotificationService::TYPE_TRANSFER_PENDING,
+                    'Transferencia pendiente de recepción',
+                    $producto['nombre'] . ' (' . $cantidad . ') enviado desde ' . $nombresLocal[$idOrigen] . '. Confirma la recepción en ' . $nombresLocal[$idDestino] . '.',
+                    'admin/kardex',
+                    $idTransferencia
+                );
+            }
+
             $motivo = 'TRASPASO #' . $idTransferencia;
-            $movimientos = [
-                [
-                    'idkardex' => $idKardexOrigen,
-                    'tipo' => 'SALIDA',
-                    'saldo' => $stockOrigenNuevo,
-                    'descripcion' => 'Transferencia a ' . $nombresLocal[$idDestino],
-                ],
-                [
-                    'idkardex' => $idKardexDestino,
-                    'tipo' => 'ENTRADA',
-                    'saldo' => $stockDestinoNuevo,
-                    'descripcion' => 'Transferencia desde ' . $nombresLocal[$idOrigen],
-                ],
-            ];
-            foreach ($movimientos as $movimiento) {
-                if (!$this->db->table('movimientos')->insert($movimiento + [
-                    'fecha' => $fecha,
-                    'cantidad' => $cantidad,
-                    'motivo' => $motivo,
-                    'idusuario' => $idUsuario,
-                    'idcompra' => null,
-                    'idventa' => null,
-                ])) {
-                    throw new RuntimeException('No se pudo registrar el historial de movimientos de la transferencia.');
-                }
+            if (!$this->db->table('movimientos')->insert([
+                'idkardex' => $idKardexOrigen,
+                'tipo' => 'SALIDA',
+                'saldo' => $stockOrigenNuevo,
+                'descripcion' => 'Transferencia pendiente de recepción en ' . $nombresLocal[$idDestino],
+                'fecha' => $fecha,
+                'cantidad' => $cantidad,
+                'motivo' => $motivo,
+                'idusuario' => $idUsuario,
+                'idcompra' => null,
+                'idventa' => null,
+            ])) {
+                throw new RuntimeException('No se pudo registrar el historial de movimientos de la transferencia.');
             }
 
             if ($series) {
                 $idsSeries = array_map(static fn($serie) => (int) $serie['idserie'], $series);
                 $this->db->table('series')->whereIn('idserie', $idsSeries)->where('idlocal', $idOrigen)
-                    ->where('estado', 'EN_STOCK')->update(['idlocal' => $idDestino]);
+                    ->where('estado', 'EN_STOCK')->update(['estado' => 'EN_TRANSITO']);
                 if ($this->db->affectedRows() !== count($idsSeries)) {
-                    throw new RuntimeException('No se pudieron actualizar todos los números de serie transferidos.');
+                    throw new RuntimeException('No se pudieron marcar todas las series como transferidas.');
                 }
             }
 
@@ -236,6 +229,131 @@ final class StockTransferService
             'destino' => $nombresLocal[$idDestino],
             'producto' => $producto['nombre'],
             'cantidad' => $cantidad,
+        ];
+    }
+
+    public function confirmarRecepcion(int $idTransferencia, int $idUsuario): array
+    {
+        if ($idTransferencia <= 0 || $idUsuario <= 0) {
+            throw new InvalidArgumentException('La transferencia seleccionada no es válida.');
+        }
+
+        $this->db->transBegin();
+        try {
+            $driver = strtolower((string) ($this->db->DBDriver ?? ''));
+            $sql = 'SELECT ts.*, ko.idproducto, ko.idlocal AS idlocal_origen, kd.idlocal AS idlocal_destino,
+                    kd.stockactual AS stock_destino, kd.costopromedio AS costo_destino,
+                    p.nombre AS producto, lo.nombrelocal AS origen, ld.nombrelocal AS destino
+                    FROM transferencias_stock ts
+                    JOIN kardex ko ON ko.idkardex = ts.idkardex_origen
+                    JOIN kardex kd ON kd.idkardex = ts.idkardex_destino
+                    JOIN productos p ON p.idproducto = ko.idproducto
+                    JOIN locales lo ON lo.idlocal = ko.idlocal
+                    JOIN locales ld ON ld.idlocal = kd.idlocal
+                    WHERE ts.idtransferencia = ?';
+            $transferencia = $this->db->query(
+                $sql . (str_contains($driver, 'mysql') ? ' FOR UPDATE' : ''),
+                [$idTransferencia]
+            )->getRowArray();
+
+            if (!$transferencia || $transferencia['estado'] !== 'PENDIENTE') {
+                throw new InvalidArgumentException('La transferencia ya no está pendiente de recepción.');
+            }
+            if ((int) $transferencia['idusuario'] === $idUsuario) {
+                throw new InvalidArgumentException('Quien envía la transferencia no puede confirmar su propia recepción.');
+            }
+            $asignado = $this->db->table('usuario_local')
+                ->where('idusuario', $idUsuario)
+                ->where('idlocal', (int) $transferencia['idlocal_destino'])
+                ->countAllResults();
+            if ($asignado === 0) {
+                throw new InvalidArgumentException('Solo un usuario asignado al local de destino puede confirmar la recepción.');
+            }
+            $notificaciones = new NotificationService($this->db);
+
+            $cantidad = (float) $transferencia['cantidad'];
+            $stockAnterior = (float) $transferencia['stock_destino'];
+            $stockNuevo = round($stockAnterior + $cantidad, 2);
+            if ($stockNuevo > 99999999.99) {
+                throw new InvalidArgumentException('El stock del local de destino superaría el máximo permitido.');
+            }
+            $costoNuevo = $stockNuevo > 0
+                ? (($stockAnterior * (float) $transferencia['costo_destino']) + ($cantidad * (float) $transferencia['costo_unitario'])) / $stockNuevo
+                : (float) $transferencia['costo_unitario'];
+            $costoNuevo = number_format($costoNuevo, 4, '.', '');
+
+            if (!$this->db->table('kardex')->where('idkardex', (int) $transferencia['idkardex_destino'])->update([
+                'stockactual' => $stockNuevo,
+                'costopromedio' => $costoNuevo,
+            ])) {
+                throw new RuntimeException('No se pudo acreditar el stock recibido en el local de destino.');
+            }
+
+            $seriesIds = $transferencia['series_json'] !== null
+                ? json_decode($transferencia['series_json'], true, 512, JSON_THROW_ON_ERROR)
+                : [];
+            if (!is_array($seriesIds) || array_filter($seriesIds, static fn($id) => !is_int($id) || $id <= 0)) {
+                throw new RuntimeException('La lista de series de la transferencia no es válida.');
+            }
+            if ($seriesIds) {
+                $this->db->table('series')->whereIn('idserie', $seriesIds)
+                    ->where('idproducto', (int) $transferencia['idproducto'])
+                    ->where('idlocal', (int) $transferencia['idlocal_origen'])
+                    ->where('estado', 'EN_TRANSITO')
+                    ->update(['idlocal' => (int) $transferencia['idlocal_destino'], 'estado' => 'EN_STOCK']);
+                if ($this->db->affectedRows() !== count($seriesIds)) {
+                    throw new RuntimeException('No se pudieron asignar al destino todas las series recibidas.');
+                }
+            }
+
+            $fecha = date('Y-m-d H:i:s');
+            if (!$this->db->table('transferencias_stock')->where('idtransferencia', $idTransferencia)
+                ->where('estado', 'PENDIENTE')->update([
+                    'estado' => 'RECIBIDA',
+                    'idusuario_recepcion' => $idUsuario,
+                    'fecha_recepcion' => $fecha,
+                ])) {
+                throw new RuntimeException('No se pudo confirmar la recepción de la transferencia.');
+            }
+
+            $notificaciones->marcarTransferenciaRecibida($idTransferencia);
+            $notificaciones->crear(
+                (int) $transferencia['idusuario'],
+                NotificationService::TYPE_TRANSFER_RECEIVED,
+                'Transferencia recibida',
+                $transferencia['producto'] . ' (' . $transferencia['cantidad'] . ') fue recibido en ' . $transferencia['destino'] . '.',
+                'admin/kardex',
+                $idTransferencia
+            );
+
+            if (!$this->db->table('movimientos')->insert([
+                'idkardex' => (int) $transferencia['idkardex_destino'],
+                'tipo' => 'ENTRADA',
+                'saldo' => $stockNuevo,
+                'descripcion' => 'Transferencia recibida desde ' . $transferencia['origen'],
+                'fecha' => $fecha,
+                'cantidad' => $transferencia['cantidad'],
+                'motivo' => 'TRASPASO #' . $idTransferencia,
+                'idusuario' => $idUsuario,
+                'idcompra' => null,
+                'idventa' => null,
+            ])) {
+                throw new RuntimeException('No se pudo registrar el ingreso de la transferencia en el Kardex.');
+            }
+
+            if (!$this->db->transStatus() || !$this->db->transCommit()) {
+                throw new RuntimeException('No se pudo confirmar la recepción.');
+            }
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+
+        return [
+            'producto' => $transferencia['producto'],
+            'cantidad' => $transferencia['cantidad'],
+            'origen' => $transferencia['origen'],
+            'destino' => $transferencia['destino'],
         ];
     }
 }

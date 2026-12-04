@@ -46,7 +46,25 @@ document.addEventListener("DOMContentLoaded", function () {
     tbody.innerHTML = `<tr><td colspan="8" class="text-center py-5 text-muted">${escapar(texto)}</td></tr>`;
   }
 
-  function dibujar(registros) {
+  function actualizarResumen(registros) {
+    let criticos = 0;
+    let totalValor = 0;
+    registros.forEach((item) => {
+      const stock = numero(item.stockactual);
+      if (stock <= numero(item.minima)) criticos += 1;
+      totalValor += stock * numero(item.costopromedio);
+    });
+
+    const totalRegistros = document.getElementById("contadorRegistrosKardex");
+    const contadorCritico = document.getElementById("contadorStockCritico");
+    const valorInventario = document.getElementById("valorTotalInventario");
+    if (totalRegistros) totalRegistros.textContent = String(registros.length);
+    if (contadorCritico) contadorCritico.textContent = String(criticos);
+    if (valorInventario) valorInventario.textContent = `S/ ${moneda(totalValor)}`;
+  }
+
+  function dibujar(registros, actualizarResumenGeneral) {
+    if (actualizarResumenGeneral && Array.isArray(registros)) actualizarResumen(registros);
     if (!Array.isArray(registros) || registros.length === 0) {
       mensaje("No se encontraron registros de stock coincidentes.");
       return;
@@ -104,9 +122,11 @@ document.addEventListener("DOMContentLoaded", function () {
     if (solicitudActual) solicitudActual.abort();
     solicitudActual = new AbortController();
     const actual = ++numeroSolicitud;
+    const busqueda = inputBuscar ? inputBuscar.value.trim() : "";
+    const idLocal = selectLocal ? selectLocal.value : "";
     const params = new URLSearchParams({
-      q: inputBuscar ? inputBuscar.value.trim() : "",
-      idlocal: selectLocal ? selectLocal.value : "",
+      q: busqueda,
+      idlocal: idLocal,
     });
 
     try {
@@ -117,7 +137,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
       const datos = await respuesta.json();
-      if (actual === numeroSolicitud) dibujar(datos);
+      if (actual === numeroSolicitud) dibujar(datos, !busqueda && !idLocal);
     } catch (error) {
       if (error.name === "AbortError" || actual !== numeroSolicitud) return;
       console.error("Error al filtrar Kardex:", error);
@@ -137,6 +157,12 @@ document.addEventListener("DOMContentLoaded", function () {
       buscar();
     });
   }
+  window.setInterval(function () {
+    if (!document.hidden) buscar();
+  }, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) buscar();
+  });
 
   const modal = document.getElementById("modalLimitesKardex");
   const form = document.getElementById("formLimitesKardex");
