@@ -65,6 +65,11 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->post('cambiarestado/(:num)', 'UsuarioController::cambiarEstado/$1');
     });
 
+    $routes->group('notificaciones', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {
+        $routes->get('resumen', 'NotificacionController::resumen');
+        $routes->post('abrir/(:num)', 'NotificacionController::abrir/$1');
+    });
+
     $routes->group('garantias', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {
         $routes->get('', 'GarantiaController::index');
         $routes->get('detalles/(:num)', 'GarantiaController::detalles/$1');
@@ -177,6 +182,7 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('historial/(:num)', 'KardexController::historial/$1');
         $routes->post('limites/(:num)', 'KardexController::actualizarLimites/$1', ['filter' => 'auth:Administrador']);
         $routes->post('transferir', 'KardexController::transferir', ['filter' => 'auth:Administrador,Operador']);
+        $routes->post('confirmar-recepcion/(:num)', 'KardexController::confirmarRecepcion/$1', ['filter' => 'auth:Administrador,Operador']);
     });
 
     $routes->group('entregas', ['filter' => 'auth:Administrador,Operador,Vendedor'], static function ($routes) {
@@ -189,3 +195,5 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('historial-incidencias/(:num)', 'EntregaController::historial_incidencias/$1');
     });
 });
+
+$routes->get('prueba-sunat/(:num)', 'SunatScraper::nombreComercial/$1');

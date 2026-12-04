@@ -22,7 +22,11 @@
     $userRol = session()->get('rol') ?? '';
     $userName = session()->get('nombreusuario') ?? 'Usuario';
     $userEmail = session()->get('email') ?? 'Sin email';
-    $puedeVerServicios = (new \App\Services\PermissionService())->can((int) session()->get('idusuario'), 'servicios.ver');
+    $userId = (int) session()->get('idusuario');
+    $puedeVerServicios = (new \App\Services\PermissionService())->can($userId, 'servicios.ver');
+    $resumenNotificaciones = $userId > 0
+        ? (new \App\Services\NotificationService())->resumen($userId)
+        : ['notificaciones' => [], 'no_leidas' => 0];
     ?>
 
     <div class="d-flex">
@@ -143,6 +147,23 @@
 
                 <div class="d-flex align-items-center gap-3">
                     <?php if (session()->get('idusuario')): ?>
+                        <div class="dropdown" id="notificationDropdown" data-url-resumen="<?= base_url('admin/notificaciones/resumen') ?>">
+                            <button class="btn btn-outline-secondary position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notificaciones">
+                                <i class="bi bi-bell" aria-hidden="true"></i>
+                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger <?= $resumenNotificaciones['no_leidas'] > 0 ? '' : 'd-none' ?>" id="notificationCount">
+                                    <?= (int) $resumenNotificaciones['no_leidas'] ?>
+                                </span>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end shadow p-2" style="width: 360px; max-width: calc(100vw - 2rem);">
+                                <div class="dropdown-header d-flex justify-content-between align-items-center">
+                                    <span>Notificaciones</span>
+                                    <span class="small text-muted">Recientes</span>
+                                </div>
+                                <div id="notificationList" class="px-1" style="max-height: 65vh; overflow-y: auto;">
+                                    <?= view('partials/notificaciones', $resumenNotificaciones) ?>
+                                </div>
+                            </div>
+                        </div>
                         <div class="dropdown user-menu">
                             <button class="user-menu-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Abrir menú de usuario">
                                 <span class="user-menu-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span>
@@ -229,6 +250,9 @@
             }, 3000);
         });
     </script>
+    <?php if ($userId > 0): ?>
+        <script src="<?= base_url('js/notificaciones.js') ?>?v=<?= filemtime(FCPATH . 'js/notificaciones.js') ?>"></script>
+    <?php endif; ?>
     <?= $this->renderSection('scripts') ?>
 </body>
 
