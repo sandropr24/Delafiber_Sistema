@@ -183,8 +183,8 @@ class App extends BaseConfig
      * @var array<string, string>
      */
     public array $proxyIPs = [
-        //*'127.0.0.1' => 'X-Forwarded-For',
-        //*'::1'       => 'X-Forwarded-For',
+        '127.0.0.1' => 'X-Forwarded-For',
+        '::1'       => 'X-Forwarded-For',
     ];
 
 
