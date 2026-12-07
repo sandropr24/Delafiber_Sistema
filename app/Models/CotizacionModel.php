@@ -134,10 +134,19 @@ class CotizacionModel extends Model
             if ($nuevo === 'EMITIDA') $datos['fecha_emision'] = date('Y-m-d H:i:s');
             $this->db->table('cotizacion')->where('idcotizacion', $id)->update($datos);
             $this->evento($id, $usuario, $nuevo, 'Estado: ' . $nuevo . '.');
+            $notificaciones = new \App\Services\NotificationService($this->db);
+            if ($nuevo === 'EMITIDA') {
+                $notificaciones->generarRecordatorioCotizacion(
+                    $id,
+                    (string) $c['numero'],
+                    (string) $c['fechavencimiento'],
+                    (int) $c['idusuario']
+                );
+            }
             if ($nuevo === 'ACEPTADA') {
-                (new \App\Services\NotificationService($this->db))->notificarUsuarios(
+                $notificaciones->notificarUsuarios(
                     [(int) $c['idusuario']],
-                    'cotizacion-aceptada:' . $id . ':' . $this->db->insertID(),
+                    'cotizacion-aceptada:' . $id,
                     \App\Services\NotificationService::TYPE_QUOTE_ACCEPTED,
                     'Cotización aprobada',
                     $c['numero'] . ' fue marcada como aceptada.',

@@ -142,3 +142,5 @@ public/uploads/*
 *.[zZ][iI][pP]
 auditoria_tecnica_*.pdf
 .antygravityignore
+
+/vendor/

@@ -257,6 +257,29 @@ final class NotificationService
         }
     }
 
+    public function generarRecordatoriosCotizacionesPendientes(): int
+    {
+        return $this->generarCotizacionesPorVencer(date('Y-m-d'));
+    }
+
+    public function generarRecordatorioCotizacion(int $idCotizacion, string $numero, string $fechaVencimiento, int $idUsuario): void
+    {
+        $hoy = date('Y-m-d');
+        $limite = date('Y-m-d', strtotime($hoy . ' +3 days'));
+        if ($fechaVencimiento < $hoy || $fechaVencimiento > $limite) {
+            return;
+        }
+
+        $this->crearUnaVez(
+            $idUsuario,
+            'cotizacion-vence:' . $idCotizacion . ':' . $fechaVencimiento,
+            self::TYPE_QUOTE_EXPIRING,
+            'Cotización próxima a vencer',
+            $numero . ' vence el ' . date('d/m/Y', strtotime($fechaVencimiento)) . '.',
+            'admin/cotizaciones/detalles/' . $idCotizacion
+        );
+    }
+
     private function generarCotizacionesPorVencer(string $fecha): int
     {
         $limite = date('Y-m-d', strtotime($fecha . ' +3 days'));

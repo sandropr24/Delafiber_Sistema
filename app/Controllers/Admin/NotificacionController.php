@@ -17,6 +17,7 @@ class NotificacionController extends BaseController
     public function resumen()
     {
         $servicio = new NotificationService();
+        $servicio->generarRecordatoriosCotizacionesPendientes();
         $servicio->generarRecordatoriosDiarios();
         $resumen = $servicio->resumen((int) session()->get('idusuario'));
 

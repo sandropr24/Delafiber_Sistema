@@ -125,6 +125,22 @@ final class NotificationServiceTest extends CIUnitTestCase
         $this->assertSame(7, (int) $filas[1]['idusuario']);
     }
 
+    public function testRevisionAdicionalDeCotizacionesNoDependeDelBloqueoDiario(): void
+    {
+        $servicio = new NotificationService($this->db);
+        $servicio->generarRecordatoriosDiarios();
+
+        $this->assertSame(1, $servicio->generarRecordatoriosCotizacionesPendientes());
+        $this->assertSame(1, $this->db->table('notificaciones')
+            ->where('tipo', NotificationService::TYPE_QUOTE_EXPIRING)
+            ->countAllResults());
+
+        $this->assertSame(1, $servicio->generarRecordatoriosCotizacionesPendientes());
+        $this->assertSame(1, $this->db->table('notificaciones')
+            ->where('tipo', NotificationService::TYPE_QUOTE_EXPIRING)
+            ->countAllResults());
+    }
+
     public function testRechazaDestinosExternosAntesDeEscribir(): void
     {
         $servicio = new NotificationService($this->db);
