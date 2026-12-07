@@ -7,5 +7,6 @@ WORKDIR /app
 COPY . .
 RUN rm -rf vendor && composer install --no-dev --optimize-autoloader --no-interaction
 RUN mkdir -p writable/cache writable/logs writable/session writable/uploads && chmod -R 777 writable
+RUN sed -i 's/\r$//' start.sh && chmod +x start.sh
 EXPOSE 8080
-CMD ["sh", "-c", "env | grep -E '^(CI_ENVIRONMENT|app\.|database\.|APISPERU|seed\.)' > .env && php -S 0.0.0.0:8080 -t public"]
+CMD ["./start.sh"]
