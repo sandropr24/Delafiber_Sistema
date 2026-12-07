@@ -4,4 +4,6 @@ RUN apt-get update && apt-get install -y libicu-dev libpng-dev libjpeg-dev libfr
     && docker-php-ext-install intl mysqli pdo pdo_mysql gd zip
 WORKDIR /app
 COPY . .
-CMD ["sh", "-c", "php -S 0.0.0.0: -t public"]
+RUN mkdir -p writable/cache writable/logs writable/session writable/uploads && chmod -R 777 writable
+EXPOSE 8080
+CMD ["php", "-S", "0.0.0.0:8080", "-t", "public"]
