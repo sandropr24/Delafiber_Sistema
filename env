@@ -32,3 +32,5 @@ cookie.secure = true
 # seed.adminUser =
 # seed.adminDoc =
 # seed.adminPassword =
+
+#APISPERU_TOKEN

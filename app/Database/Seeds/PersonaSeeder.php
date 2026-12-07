@@ -23,6 +23,6 @@ class PersonaSeeder extends Seeder
             ],
         ];
 
-        $this->db->table('personas')->insertBatch($data);
+        $this->db->table('personas')->ignore(true)->insertBatch($data);
     }
 }
