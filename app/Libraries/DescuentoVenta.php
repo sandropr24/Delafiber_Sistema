@@ -14,7 +14,7 @@ final class DescuentoVenta
         return (int) $entero * 100 + (int) str_pad($decimal, 2, '0');
     }
 
-    public static function calcular(array $detalles, string $tipo, $valor, string $motivo): array
+    public static function calcular(array $detalles, string $tipo, $valor, string $motivo, bool $permitirMotivo = false): array
     {
         if (!$detalles) {
             throw new \InvalidArgumentException('Agrega al menos un artículo.');
@@ -34,12 +34,12 @@ final class DescuentoVenta
         }
 
         if ($tipo === 'NINGUNO') {
-            if (self::centimos($valor, 'El descuento') !== 0 || trim($motivo) !== '') {
+            if (self::centimos($valor, 'El descuento') !== 0 || (!$permitirMotivo && trim($motivo) !== '')) {
                 throw new \InvalidArgumentException('Selecciona un tipo de descuento para aplicarlo.');
             }
             $descuentoCentimos = 0;
             $valorNormalizado = '0.00';
-            $motivo = '';
+            $motivo = trim($motivo);
         } elseif (in_array($tipo, ['PORCENTAJE', 'MONTO'], true)) {
             $unidades = self::centimos($valor, 'El valor del descuento');
             if ($unidades <= 0) {
@@ -75,5 +75,67 @@ final class DescuentoVenta
             'valordescuento' => $valorNormalizado,
             'motivodescuento' => $motivo !== '' ? $motivo : null,
         ];
+    }
+
+    public static function prorratear(array $detalles, string $descuento): array
+    {
+        $descuentoCentimos = self::centimos($descuento, 'El descuento');
+        if ($descuentoCentimos === 0) {
+            return array_fill_keys(array_keys($detalles), '0.00');
+        }
+
+        $importes = [];
+        $subtotalCentimos = 0;
+        $maxIndice = null;
+        $maxImporte = -1;
+        foreach ($detalles as $indice => $item) {
+            $precio = self::centimos($item['precioventa'] ?? '', 'El precio de venta');
+            $cantidad = self::centimos($item['cantidad'] ?? '', 'La cantidad');
+            $importe = intdiv($precio * $cantidad + 50, 100);
+            $importes[$indice] = $importe;
+            $subtotalCentimos += $importe;
+            if ($importe > $maxImporte) {
+                $maxImporte = $importe;
+                $maxIndice = $indice;
+            }
+        }
+
+        $asignados = [];
+        $acumulado = 0;
+        foreach ($importes as $indice => $importe) {
+            $linea = $subtotalCentimos > 0 ? intdiv($descuentoCentimos * $importe, $subtotalCentimos) : 0;
+            $asignados[$indice] = $linea;
+            $acumulado += $linea;
+        }
+        if ($maxIndice !== null) {
+            $asignados[$maxIndice] += $descuentoCentimos - $acumulado;
+        }
+
+        $resultado = [];
+        foreach ($asignados as $indice => $centimos) {
+            $resultado[$indice] = number_format($centimos / 100, 2, '.', '');
+        }
+        return $resultado;
+    }
+
+    public static function validarTopeSinCosto(array $detalles, array $costos, array $descuentosLinea, float $porcentajeMax = 0.20): void
+    {
+        $subtotalSinCosto = 0;
+        $descuentoSinCosto = 0;
+        foreach ($detalles as $indice => $item) {
+            if ((float) ($costos[$indice] ?? 0) <= 0) {
+                $precio = self::centimos($item['precioventa'] ?? '', 'El precio de venta');
+                $cantidad = self::centimos($item['cantidad'] ?? '', 'La cantidad');
+                $subtotalSinCosto += intdiv($precio * $cantidad + 50, 100);
+                $descuentoSinCosto += self::centimos($descuentosLinea[$indice] ?? '0.00', 'El descuento');
+            }
+        }
+        if ($subtotalSinCosto > 0) {
+            $tasa = (int) round($porcentajeMax * 10000);
+            $limiteCentimos = intdiv($subtotalSinCosto * $tasa + 5000, 10000);
+            if ($descuentoSinCosto > $limiteCentimos) {
+                throw new \InvalidArgumentException('El descuento supera el máximo permitido para servicios sin costo registrado.');
+            }
+        }
     }
 }

@@ -14,6 +14,8 @@ class DetVentaModel extends Model
         'idproducto',
         'cantidad',
         'precioventa',
+        'preciolista',
+        'descuento_linea',
         'costounitario',
         'garantiameses',
         'nombre_snapshot',

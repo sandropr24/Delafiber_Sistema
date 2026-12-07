@@ -21,13 +21,14 @@ final class PagoVentaService
     {
     }
 
-    public function preparar(array $dataVenta, array $detalles, array $pagos, array $archivosVoucher, string $formaPago, ?array $cotizacion): array
+    public function preparar(array $dataVenta, array $detalles, array $pagos, array $archivosVoucher, string $formaPago, ?array $cotizacion, bool $hayRebajaManual = false): array
     {
         $importes = DescuentoVenta::calcular(
             $detalles,
             (string) ($dataVenta['tipodescuento'] ?? 'NINGUNO'),
             $dataVenta['valordescuento'] ?? '0',
-            (string) ($dataVenta['motivodescuento'] ?? '')
+            (string) ($dataVenta['motivodescuento'] ?? ''),
+            $hayRebajaManual
         );
         $dataVenta = array_merge($dataVenta, $importes);
         if ($cotizacion) {

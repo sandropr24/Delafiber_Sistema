@@ -162,6 +162,8 @@ final class StockSerieService
                 'idproducto' => $idProducto,
                 'cantidad' => (float) $item['cantidad'],
                 'precioventa' => (float) $item['precioventa'],
+                'preciolista' => (float) $producto['precioventa'],
+                'descuento_linea' => $preparacion['descuentos_linea'][$indice] ?? '0.00',
                 'costounitario' => $preparacion['costos'][$indice],
                 'garantiameses' => $producto['garantiameses'] ?? 0,
                 'nombre_snapshot' => $producto['nombre'],

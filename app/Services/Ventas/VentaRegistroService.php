@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Ventas;
 
 use App\Libraries\CobroVenta;
+use App\Libraries\DescuentoVenta;
 use App\Libraries\EntregaPedidoWeb;
 use App\Models\CotizacionModel;
 use App\Models\DetVentaModel;
@@ -128,6 +129,7 @@ final class VentaRegistroService
             $rol = $this->db->table('usuarios u')->select('r.rol')->join('roles r', 'r.idrol = u.idrol')->where('u.idusuario', (int) $dataVenta['idvendedor'])->get()->getRow('rol');
             $configuracion = (new ProductoConfiguracionService($this->db))->bloquearParaVenta($detalles);
             $articulos = $configuracion['productos'];
+            $hayRebajaManual = false;
             foreach ($detalles as &$detalle) {
                 if (!is_array($detalle)) throw new \InvalidArgumentException('Detalle de venta inválido.');
                 $articulo = $articulos[(int) $detalle['idproducto']] ?? null;
@@ -137,10 +139,16 @@ final class VentaRegistroService
                 if ((strtoupper($articulo['unidad'] ?? '') !== 'M' || $articulo['tipo'] !== 'PRODUCTO' || !empty($articulo['controlaserie'])) && floor((float) $cantidad) != (float) $cantidad) throw new \InvalidArgumentException($articulo['nombre'] . ' requiere unidades enteras.');
                 $precio = CobroVenta::centimos($detalle['precioventa'] ?? $articulo['precioventa']);
                 if ($precio <= 0) throw new \InvalidArgumentException('El precio debe ser mayor que cero.');
-                if ($precio < CobroVenta::centimos($articulo['precioventa']) && $rol !== 'Administrador') throw new \InvalidArgumentException('Solo un administrador puede reducir el precio de catálogo.');
+                if ($precio < CobroVenta::centimos($articulo['precioventa'])) {
+                    if ($rol !== 'Administrador') throw new \InvalidArgumentException('Solo un administrador puede reducir el precio de catálogo.');
+                    $hayRebajaManual = true;
+                }
                 $detalle['precioventa'] = number_format($precio / 100, 2, '.', '');
             }
             unset($detalle);
+            if ($hayRebajaManual && trim((string) ($dataVenta['motivodescuento'] ?? '')) === '') {
+                throw new \InvalidArgumentException('Ingresa el motivo del descuento por rebaja manual.');
+            }
             if (empty($dataVenta['idpedido'])) $dataVenta['idpedido'] = null;
             $pedido = null;
             if ($dataVenta['idpedido'] !== null) {
@@ -161,9 +169,27 @@ final class VentaRegistroService
             if (!$pagos && $formaPago === 'ADELANTO_SALDO' && !$contraEntrega) throw new \InvalidArgumentException('Una venta sin adelanto debe marcarse para cobrar al entregar.');
             $entrega['cobrocontraentrega'] = $contraEntrega ? 1 : 0;
 
-            $preparacionPagos = $this->pagos->preparar($dataVenta, $detalles, $pagos, $archivosVoucher, $formaPago, $cotizacion);
+            $preparacionPagos = $this->pagos->preparar($dataVenta, $detalles, $pagos, $archivosVoucher, $formaPago, $cotizacion, $hayRebajaManual);
             $dataVenta = $preparacionPagos['venta'];
             $preparacionStock = $this->stock->preparar($detalles, $articulos, $configuracion, (int) $dataVenta['idlocal']);
+            if (($dataVenta['tipodescuento'] ?? 'NINGUNO') !== 'NINGUNO' || $hayRebajaManual) {
+                $costoTotal = 0.0;
+                foreach ($detalles as $indice => $detalle) {
+                    $costoTotal += (float) $preparacionStock['costos'][$indice] * (float) $detalle['cantidad'];
+                }
+                $baseImponible = isset($dataVenta['baseimponible']) ? (float) $dataVenta['baseimponible'] : (float) $dataVenta['total'];
+                $margenRow = $this->db->table('configuracion')->select('valor')->where('clave', 'margen_minimo')->get()->getRow('valor');
+                $margenMinimo = is_numeric($margenRow) && (float) $margenRow >= 0 ? (float) $margenRow : 0.05;
+                if ($baseImponible + 0.00001 < $costoTotal * (1 + $margenMinimo)) {
+                    throw new \InvalidArgumentException('El descuento deja la venta por debajo del margen mínimo permitido.');
+                }
+            }
+            $preparacionStock['descuentos_linea'] = DescuentoVenta::prorratear($detalles, (string) $dataVenta['descuento']);
+            if (in_array($dataVenta['tipodescuento'] ?? 'NINGUNO', ['PORCENTAJE', 'MONTO'], true)) {
+                $maxRow = $this->db->table('configuracion')->select('valor')->where('clave', 'descuento_max_sin_costo')->get()->getRow('valor');
+                $maxSinCosto = is_numeric($maxRow) && (float) $maxRow >= 0 ? (float) $maxRow : 0.20;
+                DescuentoVenta::validarTopeSinCosto($detalles, $preparacionStock['costos'], $preparacionStock['descuentos_linea'], $maxSinCosto);
+            }
             $dataVenta = array_merge($dataVenta, $this->comprobantes->siguiente());
             if (!$this->db->table('ventas')->insert($dataVenta)) {
                 $error = $this->db->error();
