@@ -1,0 +1,36 @@
+# Plantilla pública. Copiar a .env y configurar valores privados solo en destino.
+# Nunca incluir el .env operativo en un paquete ni en el control de versiones.
+
+CI_ENVIRONMENT = production
+
+# Sustituir por el dominio HTTPS del despliegue.
+app.baseURL = 'https://example.invalid/'
+app.forceGlobalSecureRequests = true
+cookie.secure = true
+
+# Conexión privada: completar únicamente en .env, nunca en esta plantilla.
+# database.default.hostname = localhost
+# database.default.database =
+# database.default.username =
+# database.default.password =
+# database.default.DBDriver = MySQLi
+# database.default.DBPrefix =
+# database.default.port = 3306
+
+# Las pruebas usan una BD aislada, no la conexión operativa.
+# database.tests.DBDriver = SQLite3
+# database.tests.database = :memory:
+# database.tests.DBPrefix = db_
+
+# encryption.key =
+# session.driver = 'CodeIgniter\Session\Handlers\FileHandler'
+# session.savePath =
+# logger.threshold = 4
+
+# Configuración inicial opcional: completar solo en el entorno privado.
+# No ejecutar seeders como parte del empaquetado.
+# seed.adminUser =
+# seed.adminDoc =
+# seed.adminPassword =
+
+#APISPERU_TOKE =

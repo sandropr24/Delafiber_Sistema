@@ -1,0 +1,217 @@
+.producto-modal {
+  --bs-modal-width: 940px;
+}
+
+#modalProducto .modal-dialog {
+  max-height: calc(var(--overlay-viewport-height, 100vh) - 2rem);
+}
+
+#modalProducto .modal-content {
+  border-radius: 14px;
+  overflow: hidden;
+  max-height: calc(var(--overlay-viewport-height, 100vh) - 2rem);
+}
+
+#modalProducto .modal-content > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(var(--overlay-viewport-height, 100vh) - 2rem);
+}
+
+#modalProducto .modal-header,
+#modalProducto .modal-footer {
+  flex-shrink: 0;
+}
+
+#modalProducto .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#modalProducto .modal-footer {
+  position: relative;
+  z-index: 1;
+  background: #fff !important;
+}
+
+.producto-modal .modal-header {
+  background: #fff;
+}
+
+.producto-modal .modal-body {
+  background: #fafbfc;
+}
+
+.producto-modal .modal-title {
+  font-size: 1.12rem;
+}
+
+.producto-form-grid {
+  --bs-gutter-x: 1rem;
+  --bs-gutter-y: 1.1rem;
+}
+
+.producto-form-grid .form-label {
+  font-size: .85rem !important;
+  margin-bottom: .4rem;
+  color: #344054;
+}
+
+.producto-form-grid .form-control,
+.producto-form-grid .form-select {
+  min-height: 40px;
+  font-size: .9rem;
+  border-radius: 8px;
+}
+
+.producto-form-grid .form-text {
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+.producto-form-grid .form-check-label {
+  font-size: .86rem !important;
+}
+
+.producto-section-heading {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding-top: .9rem;
+  padding-bottom: .55rem;
+  border-bottom: 1px solid #e8ebef;
+}
+
+.producto-section-heading:first-child {
+  padding-top: 0;
+}
+
+.producto-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  height: 30px;
+  background: #fff1f3;
+  color: #dc2449;
+  border-radius: 9px;
+  font-size: .75rem;
+  font-weight: 800;
+}
+
+.producto-section-title {
+  font-size: .94rem;
+  font-weight: 700;
+  color: #202b3d;
+}
+
+.producto-section-subtitle {
+  font-size: .77rem;
+  color: #667085;
+  margin-top: 2px;
+}
+
+.producto-modal .modal-footer {
+  border-top: 1px solid #e9edf2;
+}
+
+@media (max-width: 767.98px) {
+  .producto-modal .modal-body {
+    padding: 1rem !important;
+  }
+
+  .producto-modal .modal-header,
+  .producto-modal .modal-footer {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+
+  .producto-section-subtitle {
+    font-size: .73rem;
+  }
+
+  #modalProducto .modal-dialog,
+  #modalProducto .modal-content,
+  #modalProducto .modal-content > form {
+    max-height: calc(var(--overlay-viewport-height, 100vh) - 1rem);
+  }
+}
+
+.producto-galeria-admin:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: .6rem;
+}
+
+.producto-galeria-admin:empty {
+  display: none;
+}
+
+.producto-galeria-item {
+  position: relative;
+  min-width: 0;
+  padding: .5rem;
+  border: 1px solid #e1e6ed;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.producto-galeria-quitar {
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  z-index: 1;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #b4233f;
+  border-radius: 50%;
+  background: #fff;
+  color: #b4233f;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.producto-galeria-item img {
+  display: block;
+  width: 100%;
+  height: 82px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #f7f8fa;
+}
+
+.producto-galeria-item label {
+  display: flex;
+  align-items: flex-start;
+  gap: .4rem;
+  margin-top: .5rem;
+  color: #b4233f;
+  font-size: .73rem;
+  cursor: pointer;
+}
+
+.producto-especificacion-row {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto;
+  gap: .5rem;
+  align-items: start;
+  margin-bottom: .5rem;
+}
+
+@media (max-width: 575.98px) {
+  .producto-especificacion-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .producto-especificacion-row input[name="especificacion_valor[]"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

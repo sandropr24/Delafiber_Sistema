@@ -1,0 +1,112 @@
+:root {
+  --primary-color: #ff2b50;
+  --primary-dark: #df1d40;
+  --bg-dark: #0f172a;
+}
+
+html,
+body.login-body-custom {
+  margin: 0;
+  padding: 0;
+  font-family: "Inter", sans-serif;
+  background-color: #0f172a;
+}
+
+.login-stage {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background-color: #0f172a;
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(255, 43, 80, 0.16), transparent 45%),
+    radial-gradient(circle at 82% 80%, rgba(50, 0, 90, 0.36), transparent 52%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 410px;
+  background-color: #ffffff;
+  border-radius: 18px;
+  padding: 2.25rem 2rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+}
+
+.login-logo-fixed {
+  height: 58px;
+  width: auto;
+  object-fit: contain;
+}
+
+.login-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  margin-bottom: 0.65rem;
+  border-radius: 999px;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.login-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 0.25rem;
+}
+
+.login-subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.login-card .input-group-text {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
+  min-height: 44px;
+}
+
+.login-card .form-control {
+  min-height: 44px;
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  color: #1e293b;
+  font-size: 0.94rem;
+}
+
+.login-card .form-control:focus {
+  background-color: #ffffff;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 0.2rem rgba(255, 43, 80, 0.14);
+}
+
+.btn-login-marca {
+  min-height: 46px;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: none;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-login-marca:hover {
+  background-color: var(--primary-dark);
+  color: #ffffff;
+}
+
+.login-footer {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
