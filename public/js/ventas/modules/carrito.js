@@ -180,7 +180,31 @@ export function descuentoVenta() {
     };
 }
 
+function actualizarMotivoDescuento() {
+    const tipo = $("tipoDescuento");
+    const motivo = $("motivoDescuento");
+    const campoMotivo = $("campoMotivoDescuento");
+    if (!tipo || !motivo || !campoMotivo) return;
+    const activo = tipo.value !== "NINGUNO";
+    const hayRebajaManual = filas().some((row) => {
+        const input = row.querySelector('[name$="[precioventa]"]');
+        const lista = Number(input?.dataset.precioLista);
+        return Number.isFinite(lista) && Number(input.value) + 1e-6 < lista;
+    });
+    const requiereMotivo = activo || hayRebajaManual;
+    if (requiereMotivo) {
+        tipo.closest("details").open = true;
+    }
+    campoMotivo.hidden = !requiereMotivo;
+    motivo.disabled = !requiereMotivo;
+    motivo.required = requiereMotivo;
+    if (!requiereMotivo) {
+        motivo.value = "";
+    }
+}
+
 export function totalizar() {
+    actualizarMotivoDescuento();
     const calculo = descuentoVenta();
     const subtotal = calculo.subtotalCentimos / 100;
     const descuento = calculo.descuentoCentimos / 100;
@@ -442,20 +466,12 @@ export function inicializarCarrito(compartido) {
     $("tipoDescuento")?.addEventListener("change", () => {
         const activo = $("tipoDescuento").value !== "NINGUNO";
 
-        if (activo) {
-            $("tipoDescuento").closest("details").open = true;
-        }
-
         $("campoValorDescuento").hidden = !activo;
-        $("campoMotivoDescuento").hidden = !activo;
         $("valorDescuento").disabled = !activo;
-        $("motivoDescuento").disabled = !activo;
         $("valorDescuento").required = activo;
-        $("motivoDescuento").required = activo;
 
         if (!activo) {
             $("valorDescuento").value = "0.00";
-            $("motivoDescuento").value = "";
         }
 
         totalizar();
@@ -553,6 +569,7 @@ export function inicializarCarrito(compartido) {
                     <input type="number" class="form-control form-control-sm text-end input-precio"
                         aria-label="Precio unitario"
                         name="detalles[${id}][precioventa]"
+                        data-precio-lista="${precio.toFixed(2)}"
                         min="${$("tipoDescuento") ? "0.01" : precio.toFixed(2)}"
                         step="0.01" max="99999999.99" required
                         value="${precio.toFixed(2)}">

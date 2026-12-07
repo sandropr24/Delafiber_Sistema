@@ -5,6 +5,12 @@ export function inicializarInventario(compartido, obtenerFilas) {
   estado = compartido;
   ({ stock, series, combos, local, carrito } = compartido);
   filas = obtenerFilas;
+  local?.addEventListener("change", () => {
+    filas().forEach((row) => {
+      const cantidad = Number(row.querySelector(".input-cantidad")?.value || 0);
+      if (cantidad > 0) pintarSeries(row, row.dataset.idproducto, cantidad);
+    });
+  });
 }
 
 export const unidades = (id) => series[local?.value]?.[id] || [];
@@ -137,9 +143,17 @@ export function pintarSeries(row, id, cantidad) {
   $$(".selector-serie", destino).forEach((el) => {
     (anteriores[el.dataset.producto] ||= []).push(el.value);
   });
+  const usadas = new Set();
+  filas().forEach((otra) => {
+    if (otra === row) return;
+    $$(".selector-serie", otra).forEach((el) => {
+      if (el.value) usadas.add(String(el.value));
+    });
+  });
   destino.replaceChildren();
 
-  partesConSerie(row, cantidad).forEach((parte) => {
+  const partes = partesConSerie(row, cantidad);
+  partes.forEach((parte) => {
     const bloque = document.createElement("div");
     bloque.className = "mt-2";
 
@@ -147,6 +161,11 @@ export function pintarSeries(row, id, cantidad) {
     titulo.className = "small text-secondary fw-semibold";
     titulo.textContent = `Series: ${parte.nombre}`;
     bloque.appendChild(titulo);
+
+    const disponiblesOrdenadas = [...unidades(parte.idproducto)].sort(
+      (a, b) => Number(a.id) - Number(b.id),
+    );
+    const idsDisponibles = new Set(disponiblesOrdenadas.map((item) => String(item.id)));
 
     for (let i = 0; i < parte.cantidad; i++) {
       const selector = document.createElement("select");
@@ -159,14 +178,30 @@ export function pintarSeries(row, id, cantidad) {
       selector.required = true;
       selector.add(new Option(`Serie ${i + 1}...`, ""));
 
-      unidades(parte.idproducto).forEach((item) => {
+      disponiblesOrdenadas.forEach((item) => {
         selector.add(new Option(item.numero, String(item.id)));
       });
-      selector.value = anteriores[parte.idproducto]?.[i] || "";
+      const prev = anteriores[parte.idproducto]?.[i];
+      let elegida = "";
+      if (prev && idsDisponibles.has(prev) && !usadas.has(prev)) {
+        elegida = prev;
+      } else {
+        const auto = disponiblesOrdenadas.find((item) => !usadas.has(String(item.id)));
+        if (auto) elegida = String(auto.id);
+      }
+      if (elegida) usadas.add(elegida);
+      selector.value = elegida;
       bloque.appendChild(selector);
     }
     destino.appendChild(bloque);
   });
+
+  if (partes.length) {
+    const aviso = document.createElement("div");
+    aviso.className = "form-text text-muted mt-1";
+    aviso.textContent = "Series asignadas automáticamente: verifica antes de entregar";
+    destino.appendChild(aviso);
+  }
 }
 
 export function cantidadValida(row, cantidad) {
