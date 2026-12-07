@@ -13,7 +13,10 @@ document.addEventListener("DOMContentLoaded", function () {
     actualizando = true;
 
     try {
-      const respuesta = await fetch(dropdown.dataset.urlResumen, {
+      const parametros = new URLSearchParams({ _t: String(Date.now()) });
+      const respuesta = await fetch(`${dropdown.dataset.urlResumen}?${parametros}`, {
+        cache: "no-store",
+        credentials: "same-origin",
         headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
       });
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
@@ -31,13 +34,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   actualizarNotificaciones();
+  intervalo = window.setInterval(actualizarNotificaciones, 30000);
   dropdown.addEventListener("show.bs.dropdown", function () {
     actualizarNotificaciones();
-    if (intervalo === null) intervalo = window.setInterval(actualizarNotificaciones, 30000);
-  });
-  dropdown.addEventListener("hide.bs.dropdown", function () {
-    if (intervalo !== null) window.clearInterval(intervalo);
-    intervalo = null;
   });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) actualizarNotificaciones();

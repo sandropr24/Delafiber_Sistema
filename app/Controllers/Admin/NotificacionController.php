@@ -24,7 +24,10 @@ class NotificacionController extends BaseController
         return $this->response->setJSON([
             'html' => view('partials/notificaciones', $resumen),
             'no_leidas' => $resumen['no_leidas'],
-        ]);
+        ])
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setHeader('Expires', '0');
     }
 
     public function abrir(int $idNotificacion)
