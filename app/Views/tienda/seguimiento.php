@@ -153,6 +153,36 @@
 </div>
 <script>
     (function() {
+        var estadoActual = <?= json_encode((string) ($estadoCodigo ?? 'PENDIENTE'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        var estadoUrl = <?= json_encode(isset($token) ? base_url('seguimiento/' . $token . '/estado') : '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        if (!estadoUrl) return;
+
+        var consultarEstado = async function() {
+            if (document.hidden) return;
+            try {
+                var respuesta = await fetch(estadoUrl + '?_=' + Date.now(), {
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                });
+                if (!respuesta.ok) return;
+                var datos = await respuesta.json();
+                if (datos.estado_codigo && datos.estado_codigo !== estadoActual) {
+                    window.location.reload();
+                }
+            } catch (error) {
+                console.warn('No se pudo actualizar el seguimiento:', error);
+            }
+        };
+
+        consultarEstado();
+        window.setInterval(consultarEstado, 30000);
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) consultarEstado();
+        });
+    })();
+
+    (function() {
         var btn = document.querySelector('[data-copy-code]');
         if (!btn) return;
         var label = btn.querySelector('span');

@@ -12,6 +12,7 @@ $routes->post('carrito/actualizar', 'TiendaController::actualizarCarrito', ['fil
 $routes->post('carrito/eliminar/(:num)', 'TiendaController::eliminarCarrito/$1');
 $routes->get('checkout', 'TiendaController::checkout');
 $routes->post('checkout', 'TiendaController::confirmarCheckout', ['filter' => ['throttle:checkout-ip,5,600', 'throttleemail:checkout-email,3,3600,email']]);
+$routes->get('seguimiento/(:segment)/estado', 'TiendaController::estadoSeguimiento/$1');
 $routes->get('seguimiento/(:segment)', 'TiendaController::seguimiento/$1');
 $routes->get('cliente/login', 'TiendaController::login');
 $routes->post('cliente/login', 'TiendaController::autenticar', ['filter' => 'throttle:cliente-login,10,900']);

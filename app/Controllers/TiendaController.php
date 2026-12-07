@@ -216,11 +216,68 @@ class TiendaController extends BaseController
     {
         if (!preg_match('/^[a-f0-9]{64}$/D', $token)) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         $pedido = db_connect()->table('pedido_web pw')
-            ->select('p.codigo, p.fecha, p.total, e.estado, e.codigo AS estado_codigo, pw.modalidad, pw.direccion_entrega, pw.nombre_contacto')
-            ->join('pedido p', 'p.idpedido = pw.idpedido')->join('estadopedido e', 'e.idestado = p.idestado')
+            ->select('p.idpedido, p.codigo, p.fecha, p.total, ep.estado, ep.codigo AS estado_codigo, pw.modalidad, pw.direccion_entrega, pw.nombre_contacto')
+            ->join('pedido p', 'p.idpedido = pw.idpedido')
+            ->join('estadopedido ep', 'ep.idestado = p.idestado')
             ->where('pw.token_seguimiento_hash', hash('sha256', $token))->get()->getRowArray();
         if (!$pedido) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
-        return view('tienda/seguimiento', $this->datosLayout(compact('pedido') + ['titulo' => $pedido['codigo'] . ' | Delafiber', 'noIndex' => true, 'referrerPolicy' => 'no-referrer']));
+        $pedido = $this->estadoEfectivoSeguimiento((int) $pedido['idpedido'], $pedido);
+        $pedido['items'] = db_connect()->table('detpedido')
+            ->select("nombre_snapshot AS nombre, cantidad, (cantidad * preciounitario) AS importe")
+            ->where('idpedido', (int) $pedido['idpedido'])
+            ->get()->getResultArray();
+        return view('tienda/seguimiento', $this->datosLayout(compact('pedido', 'token') + ['titulo' => $pedido['codigo'] . ' | Delafiber', 'noIndex' => true, 'referrerPolicy' => 'no-referrer']));
+    }
+
+    public function estadoSeguimiento(string $token)
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $token)) {
+            return $this->response->setStatusCode(404)->setJSON(['error' => 'Pedido no encontrado']);
+        }
+        $pedido = db_connect()->table('pedido_web pw')
+            ->select('p.idpedido, p.codigo, p.fecha, p.total, ep.estado, ep.codigo AS estado_codigo, pw.modalidad, pw.direccion_entrega, pw.nombre_contacto')
+            ->join('pedido p', 'p.idpedido = pw.idpedido')
+            ->join('estadopedido ep', 'ep.idestado = p.idestado')
+            ->where('pw.token_seguimiento_hash', hash('sha256', $token))->get()->getRowArray();
+        if (!$pedido) {
+            return $this->response->setStatusCode(404)->setJSON(['error' => 'Pedido no encontrado']);
+        }
+        $pedido = $this->estadoEfectivoSeguimiento((int) $pedido['idpedido'], $pedido);
+        return $this->response
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setHeader('Expires', '0')
+            ->setJSON([
+                'estado_codigo' => $pedido['estado_codigo'],
+                'estado' => $pedido['estado'],
+            ]);
+    }
+
+    private function estadoEfectivoSeguimiento(int $idPedido, array $pedido): array
+    {
+        $entrega = db_connect()->table('ventas v')
+            ->select('en.estado')
+            ->join('entregas en', 'en.idventa = v.idventa')
+            ->where('v.idpedido', $idPedido)
+            ->orderBy('en.identrega', 'DESC')
+            ->get(1)
+            ->getRowArray();
+        if (!$entrega) {
+            return $pedido;
+        }
+
+        $estadoEntrega = strtoupper((string) ($entrega['estado'] ?? ''));
+        if ($estadoEntrega === 'ENTREGADO') {
+            $pedido['estado_codigo'] = 'ENTREGADO';
+            $pedido['estado'] = 'Entregado';
+        } elseif (in_array($estadoEntrega, ['EN_CAMINO', 'INCIDENCIA', 'RECHAZADO', 'REPROGRAMADO'], true)) {
+            $pedido['estado_codigo'] = 'EN_PREPARACION';
+            $pedido['estado'] = 'En preparación';
+        } elseif ($estadoEntrega === 'CANCELADO') {
+            $pedido['estado_codigo'] = 'CANCELADO';
+            $pedido['estado'] = 'Cancelado';
+        }
+        return $pedido;
     }
 
     public function login()
