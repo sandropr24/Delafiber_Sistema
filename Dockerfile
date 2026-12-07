@@ -7,6 +7,16 @@ WORKDIR /app
 COPY . .
 RUN rm -rf vendor && composer install --no-dev --optimize-autoloader --no-interaction
 RUN mkdir -p writable/cache writable/logs writable/session writable/uploads && chmod -R 777 writable
-RUN sed -i 's/\r$//' start.sh && chmod +x start.sh
+
+ARG DB_HOST
+ARG DB_NAME
+ARG DB_USER
+ARG DB_PASS
+ARG DB_PORT
+ARG APISPERU_TOKEN
+
+RUN printf "CI_ENVIRONMENT=production\napp.baseURL=https://railway.app" \
+    "$DB_HOST" "$DB_NAME" "$DB_USER" "$DB_PASS" "$DB_PORT" "$APISPERU_TOKEN" > .env
+
 EXPOSE 8080
-CMD ["./start.sh"]
+CMD ["php", "-S", "0.0.0.0:8080", "-t", "public"]
