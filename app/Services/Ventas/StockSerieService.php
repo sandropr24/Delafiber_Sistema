@@ -197,7 +197,12 @@ final class StockSerieService
                     'controlaserie_snapshot' => (int) $articulo['controlaserie'],
                     'garantiameses' => (int) ($articulo['garantiameses'] ?? 0),
                 ])) {
-                    throw new RuntimeException('No se pudo registrar el componente del combo.');
+                    $error = $this->db->error();
+                    throw new RuntimeException(
+                        'No se pudo registrar el componente del combo: '
+                        . ($error['message'] ?? 'error SQL desconocido')
+                        . ' [código ' . ($error['code'] ?? 0) . ']'
+                    );
                 }
             }
             foreach ($preparacion['series'][$indice] ?? [] as $idFisico => $ids) {
