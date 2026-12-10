@@ -53,4 +53,39 @@ final class DescuentoVentaProrrateoTest extends CIUnitTestCase
         DescuentoVenta::validarTopeSinCosto($detalles, ['50.00', '0.00'], $prorrateo, 0.20);
         $this->assertSame(['20.00', '20.00'], $prorrateo);
     }
+
+    public function testProrrateaDescuentoDeComboEntreSusComponentes(): void
+    {
+        $componentes = [
+            ['precioventa' => '75.00', 'cantidad' => '1'],
+            ['precioventa' => '25.00', 'cantidad' => '1'],
+        ];
+        $resultado = DescuentoVenta::prorratearComponentes($componentes, '10.00');
+
+        $this->assertSame(['7.50', '2.50'], $resultado);
+    }
+
+    public function testTopeSinCostoEvaluaServicioDentroDeCombo(): void
+    {
+        $detalles = [['precioventa' => '100.00', 'cantidad' => '1']];
+        $componentes = [[
+            ['idproducto' => 1, 'cantidad' => '1.00', 'precioventa' => '50.00', 'costounitario' => '50.00'],
+            ['idproducto' => 2, 'cantidad' => '1.00', 'precioventa' => '50.00', 'costounitario' => '0.00'],
+        ]];
+        $descuentosComponentes = [[
+            1 => '10.00',
+            2 => '10.01',
+        ]];
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('El descuento supera el máximo permitido para servicios sin costo registrado.');
+        DescuentoVenta::validarTopeSinCosto(
+            $detalles,
+            ['100.00'],
+            ['20.01'],
+            0.20,
+            $descuentosComponentes,
+            $componentes
+        );
+    }
 }
