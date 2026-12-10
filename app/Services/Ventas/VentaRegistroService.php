@@ -235,8 +235,17 @@ final class VentaRegistroService
         } catch (\Throwable $e) {
             $this->db->transRollback();
             $this->vouchers->descartar($vouchersNuevos);
-            log_message('error', 'Error en VentaService::registrar: ' . $e->getMessage());
-            session()->setFlashdata('error', 'No se pudo registrar la venta. Inténtelo nuevamente.');
+            log_message(
+                'error',
+                'Error en VentaService::registrar: ' . $e->getMessage()
+                . ' | ' . $e->getFile() . ':' . $e->getLine()
+                . ' | ' . $e->getTraceAsString()
+            );
+            session()->setFlashdata(
+                'error',
+                'Detalle técnico de prueba: ' . $e->getMessage()
+                . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'
+            );
             return false;
         }
     }
