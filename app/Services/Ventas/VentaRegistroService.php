@@ -241,11 +241,7 @@ final class VentaRegistroService
                 . ' | ' . $e->getFile() . ':' . $e->getLine()
                 . ' | ' . $e->getTraceAsString()
             );
-            session()->setFlashdata(
-                'error',
-                'Detalle técnico de prueba: ' . $e->getMessage()
-                . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'
-            );
+            session()->setFlashdata('error', 'No se pudo registrar la venta. Inténtelo nuevamente.');
             return false;
         }
     }
