@@ -132,6 +132,7 @@ foreach ($entregas as $entrega) {
                             <th class="py-3 px-4"># Venta</th>
                             <th class="py-3">Cliente / Teléfono</th>
                             <th class="py-3">Tipo / Dirección</th>
+                            <th class="py-3">Fecha programada</th>
                             <th class="py-3">Técnico Asignado</th>
                             <th class="py-3 text-center">Estado</th>
                             <th class="py-3 text-center">Cobro Recepción</th>
@@ -179,6 +180,9 @@ foreach ($entregas as $entrega) {
                                         <?php endif; ?>
                                     </td>
                                     <td>
+                                        <?= !empty($item['fecha_programada']) ? esc(date('d/m/Y', strtotime($item['fecha_programada']))) : '<span class="text-muted">Sin programar</span>' ?>
+                                    </td>
+                                    <td>
                                         <span class="fw-semibold text-primary">
                                             <i class="bi bi-person-badge me-1"></i>
                                             <?= esc($item['tecnico_nombre'] ?? 'Sin Asignar') ?>
@@ -211,7 +215,8 @@ foreach ($entregas as $entrega) {
                                             data-tipo="<?= esc($item['tipoentrega'] ?? '', 'attr') ?>"
                                             data-direccion="<?= esc($item['direccion'] ?? '', 'attr') ?>"
                                             data-referencia="<?= esc($item['referencia'] ?? '', 'attr') ?>"
-                                            data-telefono="<?= esc($item['telefono'] ?? '', 'attr') ?>">
+                                            data-telefono="<?= esc($item['telefono'] ?? '', 'attr') ?>"
+                                            data-fecha-programada="<?= esc($item['fecha_programada'] ?? '', 'attr') ?>">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
                                         <?php if ($puedeGestionar): ?>
@@ -226,7 +231,7 @@ foreach ($entregas as $entrega) {
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="7" class="text-center py-5 text-muted">
+                                <td colspan="8" class="text-center py-5 text-muted">
                                     No hay registros de entregas.
                                 </td>
                             </tr>
@@ -294,6 +299,11 @@ foreach ($entregas as $entrega) {
                             <?php endforeach; ?>
                         </select>
                         <div class="form-text">Para recojo en tienda, el técnico puede quedar sin asignar.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="fechaProgramadaEntrega" class="form-label fw-semibold">Fecha programada</label>
+                        <input class="form-control" type="date" id="fechaProgramadaEntrega" name="fecha_programada" min="<?= date('Y-m-d') ?>">
+                        <div class="form-text">Si queda vacía, la entrega no recibirá recordatorio de fecha.</div>
                     </div>
                     <div id="mensajeEntrega" class="alert alert-danger d-none" role="alert"></div>
                 </div>

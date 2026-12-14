@@ -16,6 +16,7 @@ class EntregaModel extends Model
         'telefono',
         'idtecnico',
         'estado',
+        'fecha_programada',
         'fechaencamino',
         'fechaentrega',
         'cobrocontraentrega',

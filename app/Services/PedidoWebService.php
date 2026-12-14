@@ -95,6 +95,15 @@ class PedidoWebService
                 'idpedido' => $idPedido, 'idusuario' => null, 'evento' => 'CREACION_WEB',
                 'estado_anterior' => null, 'estado_nuevo' => 'PENDIENTE', 'motivo' => 'Pedido creado en Tienda web.', 'fecha' => $ahora,
             ]);
+            (new NotificationService($this->db))->notificarUsuariosDeLocal(
+                (int) $local['idlocal'],
+                ['Administrador', 'Vendedor'],
+                'pedido-web:' . $idPedido,
+                NotificationService::TYPE_WEB_ORDER,
+                'Nuevo pedido web por despachar',
+                $codigo . ' requiere revisión y coordinación de entrega.',
+                'admin/pedidos/detalles/' . $idPedido
+            );
             if (!$this->db->transStatus() || !$this->db->transCommit()) {
                 throw new RuntimeException('No se pudo confirmar el pedido.');
             }

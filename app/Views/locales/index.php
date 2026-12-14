@@ -64,7 +64,7 @@
                                 </button>
                                 <a href="<?= base_url('admin/locales/eliminar/' . $l['idlocal']) ?>"
                                     class="btn btn-sm btn-light text-danger border-0"
-                                    onclick="return confirm('¿Seguro que deseas eliminar <?= esc($l['nombrelocal']) ?>?')"
+                                    data-confirmacion-global="¿Seguro que deseas eliminar <?= esc($l['nombrelocal']) ?>?"
                                     title="Eliminar">
                                     <i class="bi bi-trash3 fs-5"></i>
                                 </a>

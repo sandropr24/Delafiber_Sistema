@@ -2,20 +2,22 @@ import { $, $$, money, normalizar, alertar, leer } from './utils.js';
 import { cantidadValida } from './inventario.js';
 
 let filas, descuentoVenta;
-export function crearSoporteElectronico(celda, id) {
-  const cuenta = document.createElement("select");
-  cuenta.name = `pagos[${id}][idcuenta]`;
-  cuenta.className = "form-select form-select-sm mt-2 pago-cuenta";
-  cuenta.required = true;
-  cuenta.setAttribute("aria-label", "Cuenta destino");
-  const opciones = [{ idcuenta: "", banco: "Seleccione cuenta destino", numerocuenta: "" }, ...leer("cuentas", [])];
-  for (const datos of opciones) {
-    const opcion = document.createElement("option");
-    opcion.value = String(datos.idcuenta);
-    opcion.textContent = `${datos.banco} ${datos.numerocuenta}`.trim();
-    cuenta.appendChild(opcion);
+export function crearSoporteElectronico(celda, id, esBilletera = false) {
+  if (!esBilletera) {
+    const cuenta = document.createElement("select");
+    cuenta.name = `pagos[${id}][idcuenta]`;
+    cuenta.className = "form-select form-select-sm mt-2 pago-cuenta";
+    cuenta.required = true;
+    cuenta.setAttribute("aria-label", "Cuenta destino");
+    const opciones = [{ idcuenta: "", banco: "Seleccione cuenta destino", numerocuenta: "" }, ...leer("cuentas", [])];
+    for (const datos of opciones) {
+      const opcion = document.createElement("option");
+      opcion.value = String(datos.idcuenta);
+      opcion.textContent = `${datos.banco} ${datos.numerocuenta}`.trim();
+      cuenta.appendChild(opcion);
+    }
+    celda.appendChild(cuenta);
   }
-  celda.appendChild(cuenta);
   const label = document.createElement("label");
   label.className = "small text-muted mt-2 d-block";
   label.textContent = "Foto del voucher (hasta 4 MB)";
@@ -76,6 +78,11 @@ export function totalizarPagos() {
     0,
   );
   $("lblVuelto").textContent = money(vuelto);
+  const inputMonto = $("inputMontoPago");
+  if (inputMonto && document.activeElement !== inputMonto) {
+    const pendiente = Math.max(0, Number($("inputTotal").value || 0) - total);
+    inputMonto.value = pendiente > 0 ? pendiente.toFixed(2) : "";
+  }
   previsualizarVuelto();
   actualizarPlanCuotas();
   $("estadoCobro").textContent =
@@ -209,39 +216,16 @@ export function inicializarPagos(dependencias) {
   $("tipoentrega")?.addEventListener("change", actualizarConfirmacion);
   $("inputMontoPago").addEventListener("input", previsualizarVuelto);
   $("inputRecibidoPago").addEventListener("input", previsualizarVuelto);
-  $("btnCompletarPago")?.addEventListener("click", () => {
-    const pagado = $$(".input-monto-pago").reduce(
-      (sum, x) => sum + Math.round(Number(x.value || 0) * 100),
-      0,
-    );
-    $("inputMontoPago").value = (
-      Math.max(0, Math.round(Number($("inputTotal").value) * 100) - pagado) /
-      100
-    ).toFixed(2);
-    $("inputRecibidoPago").value = $("inputMontoPago").value;
-    previsualizarVuelto();
-  });
   actualizarPlanCuotas();
-  $$('[data-efectivo]').forEach((boton) => {
-    boton.addEventListener("click", () => {
-      const efectivo = [...$("selectTipoPago").options].find(
-        (opcion) => normalizar(opcion.dataset.nombre) === "efectivo",
-      );
-      if (!efectivo) return alertar("Pago en efectivo", "No hay un método de efectivo configurado.");
-      $("selectTipoPago").value = efectivo.value;
-      $("selectTipoPago").dispatchEvent(new Event("change"));
-      $("inputMontoPago").value = (saldoPendienteCentimos() / 100).toFixed(2);
-      $("inputRecibidoPago").value = Number(boton.dataset.efectivo).toFixed(2);
-      previsualizarVuelto();
-    });
-  });
   $("selectTipoPago")?.addEventListener("change", () => {
-    const efectivo =
-      normalizar($("selectTipoPago").selectedOptions[0]?.dataset.nombre) ===
-      "efectivo";
+    const nombreMetodo = normalizar($("selectTipoPago").selectedOptions[0]?.dataset.nombre);
+    const efectivo = nombreMetodo === "efectivo";
+    const esBilletera = nombreMetodo.includes("yape") || nombreMetodo.includes("plin");
     $("inputReferenciaPago").disabled = efectivo;
+    $("inputReferenciaPago").placeholder = esBilletera ? "N° de operación" : "Para pagos electrónicos";
     $("inputRecibidoPago").disabled = !efectivo;
-    $("btnCompletarPago").click();
+    const pendiente = saldoPendienteCentimos() / 100;
+    $("inputMontoPago").value = pendiente > 0 ? pendiente.toFixed(2) : "";
     $("inputRecibidoPago").value = "";
     previsualizarVuelto();
   });
@@ -259,8 +243,9 @@ export function inicializarPagos(dependencias) {
         "info",
       );
 
-    const efectivo =
-      normalizar(tipo.selectedOptions[0].dataset.nombre) === "efectivo";
+    const nombreMetodo = normalizar(tipo.selectedOptions[0].dataset.nombre);
+    const efectivo = nombreMetodo === "efectivo";
+    const esBilletera = nombreMetodo.includes("yape") || nombreMetodo.includes("plin");
     const referencia = $("inputReferenciaPago").value.trim();
     const recibido =
       efectivo && $("inputRecibidoPago").value !== ""
@@ -299,12 +284,12 @@ export function inicializarPagos(dependencias) {
     ref.name = "pagos[" + tipo.value + "][referencia]";
     ref.value = referencia;
     ref.maxLength = 50;
-    ref.placeholder = "Referencia";
+    ref.placeholder = esBilletera ? "N° de operación" : "Referencia";
     ref.required = !efectivo;
     ref.setAttribute("aria-label", "Referencia de operación");
     if (!efectivo) {
       celda.appendChild(ref);
-      crearSoporteElectronico(celda, tipo.value);
+      crearSoporteElectronico(celda, tipo.value, esBilletera);
     }
     if (efectivo) {
       const label = document.createElement("label");

@@ -11,6 +11,24 @@ function formulario(anterior = {}) {
         'contenedorNombres', 'contenedorApellidos', 'contenedorRazonSocial', 'clienteConfig',
     ];
     const campos = Object.fromEntries(ids.map(id => [id, { value: '', hidden: false }]));
+    const documento = { value: '', _minLength: 8, _maxLength: 8, addEventListener() {} };
+    Object.defineProperties(documento, {
+        minLength: {
+            get() { return this._minLength; },
+            set(value) {
+                if (value > this._maxLength) throw new RangeError('minLength exceeds maxLength');
+                this._minLength = value;
+            },
+        },
+        maxLength: {
+            get() { return this._maxLength; },
+            set(value) {
+                if (value < this._minLength) throw new RangeError('maxLength is below minLength');
+                this._maxLength = value;
+            },
+        },
+    });
+    campos.numerodoc = documento;
     campos.tipodoc.value = 'DNI';
     campos.clienteConfig.dataset = { form: JSON.stringify(anterior) };
     let aperturas = 0;
@@ -33,6 +51,8 @@ test('RUC exige razón social y desactiva nombres y apellidos', () => {
     assert.equal(campos.nombres.disabled, true);
     assert.equal(campos.apellidos.disabled, true);
     assert.equal(campos.contenedorRazonSocial.hidden, false);
+    assert.equal(campos.numerodoc.minLength, 11);
+    assert.equal(campos.numerodoc.maxLength, 11);
     assert.equal(campos.numerodoc.pattern, '[0-9]{11}');
 });
 
@@ -46,6 +66,8 @@ test('DNI vuelve a exigir nombres y apellidos sin razón social', () => {
     assert.equal(campos.apellidos.required, true);
     assert.equal(campos.razonsocial.required, false);
     assert.equal(campos.razonsocial.disabled, true);
+    assert.equal(campos.numerodoc.minLength, 8);
+    assert.equal(campos.numerodoc.maxLength, 8);
     assert.equal(campos.numerodoc.pattern, '[0-9]{8}');
 });
 

@@ -321,6 +321,19 @@ class ServicioController extends BaseController
                 'idusuario' => (int) session('idusuario'),
                 'fecha' => date('Y-m-d H:i:s')
             ])) throw new RuntimeException('No se pudo registrar el historial.');
+            if ($datos['idtecnico'] > 0) {
+                $notificaciones = new \App\Services\NotificationService($db);
+                $destinatarios = $notificaciones->usuariosTecnico($datos['idtecnico']);
+                if (!$destinatarios) $destinatarios = [(int) session('idusuario')];
+                $notificaciones->notificarUsuarios(
+                    $destinatarios,
+                    'servicio-asignado:' . $id . ':' . $db->insertID(),
+                    \App\Services\NotificationService::TYPE_SERVICE_ASSIGNED,
+                    'Nueva orden de servicio asignada',
+                    'OS-' . $id . ': ' . $datos['titulo'] . '.',
+                    'admin/servicios/detalles/' . $id
+                );
+            }
             if ($db->transStatus() === false) throw new RuntimeException('No se pudieron guardar los cambios.');
             $db->transCommit();
             $transOpen = false;
@@ -458,6 +471,19 @@ class ServicioController extends BaseController
             $this->disponibilidad($idTecnico, $inicio, $fin, $id);
             if (!$this->ordenes->update($id, ['idtecnico' => $idTecnico, 'fecha_inicio' => $inicio, 'fecha_fin' => $fin, 'estado' => 'PROGRAMADO'])) throw new RuntimeException('No se pudo programar la orden.');
             if (!$this->historial->insert(['idorden' => $id, 'tipoevento' => 'REPROGRAMACION', 'estado_anterior' => $orden['estado'], 'estado_nuevo' => 'PROGRAMADO', 'observacion' => $nota ?: 'Se actualizó el técnico o el horario.', 'idusuario' => (int) session('idusuario'), 'fecha' => date('Y-m-d H:i:s')])) throw new RuntimeException('No se pudo registrar el historial.');
+            if ((int) ($orden['idtecnico'] ?? 0) !== $idTecnico) {
+                $notificaciones = new \App\Services\NotificationService($db);
+                $destinatarios = $notificaciones->usuariosTecnico($idTecnico);
+                if (!$destinatarios) $destinatarios = [(int) ($orden['idusuario_crea'] ?? 0)];
+                $notificaciones->notificarUsuarios(
+                    $destinatarios,
+                    'servicio-asignado:' . $id . ':' . $db->insertID(),
+                    \App\Services\NotificationService::TYPE_SERVICE_ASSIGNED,
+                    'Nueva orden de servicio asignada',
+                    'OS-' . $id . ': ' . $orden['titulo'] . '.',
+                    'admin/servicios/detalles/' . $id
+                );
+            }
             if ($db->transStatus() === false) throw new RuntimeException('No se pudieron guardar los cambios.');
             $db->transCommit();
             $transOpen = false;
@@ -504,6 +530,19 @@ class ServicioController extends BaseController
             }
             if (!$this->ordenes->update($id, $datos)) throw new RuntimeException('No se pudo modificar el estado.');
             if (!$this->historial->insert(['idorden' => $id, 'tipoevento' => 'CAMBIO_ESTADO', 'estado_anterior' => $orden['estado'], 'estado_nuevo' => $nuevo, 'observacion' => $nota ?: ($nuevo === 'FINALIZADO' ? 'Servicio finalizado con resultado técnico registrado.' : 'Actualización del estado de la orden.'), 'idusuario' => (int) session('idusuario'), 'fecha' => date('Y-m-d H:i:s')])) throw new RuntimeException('No se pudo registrar el historial.');
+            $notificaciones = new \App\Services\NotificationService($db);
+            $destinatarios = $notificaciones->usuariosTecnico((int) $orden['idtecnico']);
+            $destinatarios[] = (int) $orden['idusuario_crea'];
+            $actor = (int) session('idusuario');
+            $destinatarios = array_filter($destinatarios, static fn($usuario) => (int) $usuario !== $actor);
+            $notificaciones->notificarUsuarios(
+                $destinatarios,
+                'servicio-estado:' . $id . ':' . $db->insertID(),
+                \App\Services\NotificationService::TYPE_SERVICE_STATUS,
+                'Estado de servicio actualizado',
+                'OS-' . $id . ' cambió a ' . (ServicioWorkflow::ETIQUETAS[$nuevo] ?? $nuevo) . '.',
+                'admin/servicios/detalles/' . $id
+            );
             if ($db->transStatus() === false) throw new RuntimeException('No se pudieron guardar los cambios.');
             $db->transCommit();
             $transOpen = false;

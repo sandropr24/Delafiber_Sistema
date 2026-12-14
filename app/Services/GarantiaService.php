@@ -149,6 +149,17 @@ class GarantiaService
                 'observacion' => mb_substr('Trabajo aprobado desde GAR-' . $id . '. ' . $nota, 0, 255),
                 'idusuario' => $usuario, 'fecha' => $ahora,
             ])) throw new RuntimeException('No se pudo registrar el historial técnico.');
+            if ($tecnico) {
+                $notificaciones = new NotificationService($this->db);
+                $notificaciones->notificarUsuarios(
+                    $notificaciones->usuariosTecnico((int) $tecnico),
+                    'servicio-asignado:' . $idOrden . ':' . $this->db->insertID(),
+                    NotificationService::TYPE_SERVICE_ASSIGNED,
+                    'Nueva orden de servicio asignada',
+                    'OS-' . $idOrden . ': ' . mb_substr('Garantía GAR-' . $id . ': ' . $garantia['producto_snapshot'], 0, 150) . '.',
+                    'admin/servicios/detalles/' . $idOrden
+                );
+            }
             $this->evento($id, $caso['estado'], mb_substr('Trabajo técnico aprobado. Orden OS-' . $idOrden . '. ' . $nota, 0, 255), $usuario, $caso['idproveedor'] ? (int) $caso['idproveedor'] : null);
             return (int) $idOrden;
         });
@@ -217,6 +228,13 @@ class GarantiaService
             ])) throw new RuntimeException('No se pudo registrar el caso de garantía.');
             $id = (int) $this->db->insertID();
             $this->evento($id, 'RECIBIDO', $falla, $usuario, null);
+            (new NotificationService($this->db))->notificarAdministradores(
+                'garantia-recibida:' . $id,
+                NotificationService::TYPE_WARRANTY_RECEIVED,
+                'Nuevo reclamo de garantía',
+                'Caso #' . $id . ': ' . $articulo['producto'] . '.',
+                'admin/garantias/detalles/' . $id
+            );
             return $id;
         });
     }

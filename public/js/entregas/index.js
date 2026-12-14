@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const idEntrega = document.getElementById('identrega');
     const estado = document.getElementById('nuevoEstadoEntrega');
     const tecnico = document.getElementById('tecnicoEntrega');
+    const fechaProgramada = document.getElementById('fechaProgramadaEntrega');
     const mensaje = document.getElementById('mensajeEntrega');
     const guardarBtn = document.getElementById('btnGuardarEstadoEntrega');
     const confirmarBtn = document.getElementById('btnConfirmarEntrega');
@@ -103,6 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
         estadoInicial = boton.dataset.estado || 'PENDIENTE';
         const editable = configurarEstados(estadoInicial);
         tecnico.value = boton.dataset.tecnico || '';
+        fechaProgramada.value = boton.dataset.fechaProgramada || '';
         estado.disabled = !editable;
         tecnico.disabled = !editable;
         guardarBtn.disabled = !editable;
@@ -170,6 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
             datos.set('identrega', idEntrega.value);
             datos.set('estado', estado.value);
             datos.set('idtecnico', tecnico.value);
+            datos.set('fecha_programada', fechaProgramada.value);
 
             const respuesta = await fetch(vista.dataset.urlEstado, {
                 method: 'POST',

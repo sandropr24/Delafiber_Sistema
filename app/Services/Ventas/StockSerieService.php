@@ -71,7 +71,11 @@ final class StockSerieService
                     if (strtoupper($componente['unidad'] ?? '') !== 'M' && floor($cantidadComponente) != $cantidadComponente) {
                         throw new InvalidArgumentException($componente['nombre'] . ' requiere unidades enteras dentro del combo.');
                     }
-                    $componentes[] = ['producto' => $componente, 'cantidad' => $cantidadComponente];
+                    $componentes[] = [
+                        'producto' => $componente,
+                        'cantidad' => $cantidadComponente,
+                        'precioventa' => number_format((float) ($componente['precioventa'] ?? 0), 2, '.', ''),
+                    ];
                 }
             } else {
                 $componentes[] = ['producto' => $producto, 'cantidad' => $cantidad];
@@ -103,7 +107,15 @@ final class StockSerieService
                     $seriesPorDetalle[$indice][$idFisico] = $ids;
                 }
                 if ($producto['tipo'] === 'COMBO') {
-                    $componentesPorDetalle[$indice][] = ['idproducto' => $idFisico, 'cantidad' => $cantidadFisica];
+                    $costounitario = !empty($fisico['controlastock'])
+                        ? ($costosKardex[$idFisico] ?? 0)
+                        : ($fisico['preciocosto'] ?? 0);
+                    $componentesPorDetalle[$indice][] = [
+                        'idproducto' => $idFisico,
+                        'cantidad' => $cantidadFisica,
+                        'precioventa' => number_format((float) ($fisico['precioventa'] ?? 0), 2, '.', ''),
+                        'costounitario' => number_format((float) $costounitario, 4, '.', ''),
+                    ];
                 }
             }
         }
@@ -179,12 +191,18 @@ final class StockSerieService
                     'iddetventa' => $idDetalle,
                     'idproducto' => $componente['idproducto'],
                     'cantidad' => $componente['cantidad'],
+                    'descuento_linea' => $preparacion['descuentos_componentes'][$indice][$componente['idproducto']] ?? '0.00',
                     'nombre_snapshot' => $articulo['nombre'],
                     'tipo_snapshot' => $articulo['tipo'],
                     'controlaserie_snapshot' => (int) $articulo['controlaserie'],
                     'garantiameses' => (int) ($articulo['garantiameses'] ?? 0),
                 ])) {
-                    throw new RuntimeException('No se pudo registrar el componente del combo.');
+                    $error = $this->db->error();
+                    throw new RuntimeException(
+                        'No se pudo registrar el componente del combo: '
+                        . ($error['message'] ?? 'error SQL desconocido')
+                        . ' [código ' . ($error['code'] ?? 0) . ']'
+                    );
                 }
             }
             foreach ($preparacion['series'][$indice] ?? [] as $idFisico => $ids) {

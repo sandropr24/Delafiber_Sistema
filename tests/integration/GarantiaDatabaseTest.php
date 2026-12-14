@@ -35,6 +35,8 @@ final class GarantiaDatabaseTest extends CIUnitTestCase
             'CREATE TABLE garantia_historial (idhistorial INTEGER PRIMARY KEY AUTOINCREMENT, idgarantia INTEGER REFERENCES garantias(idgarantia), estado TEXT, fecha TEXT NOT NULL, observacion TEXT, idusuario INTEGER REFERENCES usuarios(idusuario), idproveedor INTEGER REFERENCES proveedores(idproveedor))',
             'CREATE TABLE ordenes_servicio (idorden INTEGER PRIMARY KEY AUTOINCREMENT, idgarantia INTEGER REFERENCES garantias(idgarantia), idcliente INTEGER, idlocal INTEGER, idventa INTEGER, idservicio INTEGER, precio_servicio NUMERIC, idtecnico INTEGER, cantidad_servicio NUMERIC, unidad_servicio_snapshot TEXT, titulo TEXT, descripcion TEXT, equipo TEXT, serie TEXT, estado TEXT, idusuario_crea INTEGER, created_at TEXT, updated_at TEXT)',
             'CREATE TABLE historial_orden_servicio (idhistorial INTEGER PRIMARY KEY AUTOINCREMENT, idorden INTEGER REFERENCES ordenes_servicio(idorden), tipoevento TEXT, estado_anterior TEXT, estado_nuevo TEXT, observacion TEXT, idusuario INTEGER, fecha TEXT)',
+            'CREATE TABLE notificaciones (idnotificacion INTEGER PRIMARY KEY AUTOINCREMENT, idusuario INTEGER, idtransferencia INTEGER, tipo TEXT, titulo TEXT, mensaje TEXT, url TEXT, leida INTEGER, created_at TEXT, fecha_lectura TEXT, clave_evento CHAR(64))',
+            'CREATE UNIQUE INDEX uq_notificaciones_usuario_evento ON notificaciones (idusuario, clave_evento)',
         ] as $sql) $this->db->query($sql);
         $this->db->table('roles')->insertBatch([['idrol' => 1, 'rol' => 'Administrador'], ['idrol' => 2, 'rol' => 'Vendedor'], ['idrol' => 3, 'rol' => 'Operador']]);
         $this->db->table('usuarios')->insertBatch([['idusuario' => 7, 'idrol' => 1, 'estado' => 1, 'nombreusuario' => 'Admin'], ['idusuario' => 8, 'idrol' => 2, 'estado' => 1, 'nombreusuario' => 'Vendedor']]);
@@ -117,6 +119,7 @@ final class GarantiaDatabaseTest extends CIUnitTestCase
         $this->assertCount(4, $c->historial($id));
         $this->assertSame(1, $c->listar('COMBO-001', 'ENTREGADO_CLIENTE', 1)['total']);
         $this->assertSame('VENDIDO', $this->db->table('series')->where('idserie', 41)->get()->getRow('estado'));
+        $this->assertSame(1, $this->db->table('notificaciones')->where('tipo', 'GARANTIA_RECIBIDA')->countAllResults());
     }
 
     public function testDosFormulariosDistintosNoAbrenDosCasosParaLaMismaSerie(): void

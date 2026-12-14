@@ -51,15 +51,16 @@ final class GarantiaServiceTest extends CIUnitTestCase
             throw new LogicException('Consulta inesperada: ' . $sql);
         });
         $db->method('table')->willReturnCallback(function ($tabla) use ($estado, $resultado) {
-            $this->assertContains($tabla, ['garantias', 'garantia_historial', 'entregas', 'series', 'proveedores']);
+            $this->assertContains($tabla, ['garantias', 'garantia_historial', 'entregas', 'series', 'proveedores', 'usuarios u']);
             $filtros = [];
             $b = $this->getMockBuilder(BaseBuilder::class)->disableOriginalConstructor()->onlyMethods([
-                'where', 'orWhere', 'groupStart', 'groupEnd', 'get', 'countAllResults', 'insert', 'update', 'delete',
+                'select', 'join', 'where', 'orWhere', 'groupStart', 'groupEnd', 'get', 'countAllResults', 'insert', 'update', 'delete',
             ])->getMock();
-            foreach (['orWhere', 'groupStart', 'groupEnd'] as $metodo) $b->method($metodo)->willReturnSelf();
+            foreach (['select', 'join', 'orWhere', 'groupStart', 'groupEnd'] as $metodo) $b->method($metodo)->willReturnSelf();
             $b->method('where')->willReturnCallback(function ($campo, $valor) use (&$filtros, $b) { $filtros[$campo] = $valor; return $b; });
             $b->expects($this->never())->method('delete');
             $b->method('get')->willReturnCallback(function () use ($tabla, &$filtros, $estado, $resultado) {
+                if ($tabla === 'usuarios u') return $resultado([]);
                 $this->assertSame('garantias', $tabla);
                 return $resultado(array_values(array_filter($estado->casos, fn($c) => $c['request_token'] === $filtros['request_token'])));
             });

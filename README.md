@@ -117,6 +117,29 @@ An email failure never rolls back an order or status change. The customer is tol
 to preserve the on-screen tracking link and administrators receive a warning to
 contact the customer manually. Never log tracking tokens or SMTP credentials.
 
+## Notificaciones internas
+
+Las notificaciones se cargan al abrir el menú y se actualizan mientras este
+permanece abierto. Los recordatorios de fecha se procesan una vez al día al
+abrir una página autenticada; también se pueden ejecutar con:
+
+```bash
+php spark notificaciones:recordatorios
+```
+
+En Windows, configura ese comando como tarea diaria en el Programador de tareas
+si necesitas recordatorios aunque nadie abra el sistema. La protección diaria
+evita duplicados si el comando y la aplicación se ejecutan el mismo día.
+Las cotizaciones emitidas (y aceptadas) avisan dentro de los 3 días anteriores
+a su vencimiento; una reparación programada genera un aviso al pasar su fecha
+de fin sin estar entregada o cancelada. Las entregas deben tener una fecha
+programada desde **Gestión de Entregas** para recordar las que corresponden a
+hoy.
+
+Las alertas de descuadre de caja, anulaciones, devoluciones y nuevas garantías
+se envían únicamente a administradores. Los avisos operativos se envían a las
+cuentas vinculadas al técnico y al personal activo asignado al local.
+
 ## Production security
 
 The web server document root must point to `public/`, never to the repository root.

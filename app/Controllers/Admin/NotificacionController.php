@@ -16,12 +16,18 @@ class NotificacionController extends BaseController
 
     public function resumen()
     {
-        $resumen = (new NotificationService())->resumen((int) session()->get('idusuario'));
+        $servicio = new NotificationService();
+        $servicio->generarRecordatoriosCotizacionesPendientes();
+        $servicio->generarRecordatoriosDiarios();
+        $resumen = $servicio->resumen((int) session()->get('idusuario'));
 
         return $this->response->setJSON([
             'html' => view('partials/notificaciones', $resumen),
             'no_leidas' => $resumen['no_leidas'],
-        ]);
+        ])
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setHeader('Expires', '0');
     }
 
     public function abrir(int $idNotificacion)

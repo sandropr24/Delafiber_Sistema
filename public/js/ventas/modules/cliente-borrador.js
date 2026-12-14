@@ -21,8 +21,13 @@ export function configurarDocumentoExpress() {
   const tipo = form.elements.tipodoc.value;
   const longitud = tipo === "RUC" ? 11 : 8;
   const documento = form.elements.documento;
-  documento.minLength = longitud;
-  documento.maxLength = longitud;
+  if (longitud > documento.maxLength) {
+    documento.maxLength = longitud;
+    documento.minLength = longitud;
+  } else {
+    documento.minLength = longitud;
+    documento.maxLength = longitud;
+  }
   documento.pattern = `[0-9]{${longitud}}`;
   documento.title = `Ingrese exactamente ${longitud} dígitos para ${tipo}.`;
   const nombre = form.elements.nombre;
@@ -379,11 +384,8 @@ export function inicializarClienteBorrador(estado) {
   $("cerrarAvisoBorrador")?.addEventListener("click", () => {
     $("avisoBorrador").hidden = true;
   });
-  $("descartarBorrador")?.addEventListener("click", () => {
-    if (
-      !window.confirm("¿Descartar los datos de esta venta y comenzar de nuevo?")
-    )
-      return;
+  $("descartarBorrador")?.addEventListener("click", async () => {
+    if (!(await window.AppDialogs.confirm("¿Descartar los datos de esta venta y comenzar de nuevo?"))) return;
     limpiarBorrador();
   });
 }

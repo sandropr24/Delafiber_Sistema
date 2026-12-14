@@ -185,10 +185,33 @@ final class VentaRegistroService
                 }
             }
             $preparacionStock['descuentos_linea'] = DescuentoVenta::prorratear($detalles, (string) $dataVenta['descuento']);
+            $preparacionStock['descuentos_componentes'] = [];
+            foreach ($detalles as $indice => $detalle) {
+                if (($articulos[(int) $detalle['idproducto']]['tipo'] ?? '') !== 'COMBO') {
+                    continue;
+                }
+                $componentes = $preparacionStock['componentes'][$indice] ?? [];
+                $descuentosPorId = DescuentoVenta::prorratearComponentes(
+                    $componentes,
+                    (string) ($preparacionStock['descuentos_linea'][$indice] ?? '0.00')
+                );
+                $preparacionStock['descuentos_componentes'][$indice] = [];
+                foreach ($descuentosPorId as $componenteIndice => $descuentoComponente) {
+                    $componente = $componentes[$componenteIndice];
+                    $preparacionStock['descuentos_componentes'][$indice][$componente['idproducto']] = $descuentoComponente;
+                }
+            }
             if (in_array($dataVenta['tipodescuento'] ?? 'NINGUNO', ['PORCENTAJE', 'MONTO'], true)) {
                 $maxRow = $this->db->table('configuracion')->select('valor')->where('clave', 'descuento_max_sin_costo')->get()->getRow('valor');
                 $maxSinCosto = is_numeric($maxRow) && (float) $maxRow >= 0 ? (float) $maxRow : 0.20;
-                DescuentoVenta::validarTopeSinCosto($detalles, $preparacionStock['costos'], $preparacionStock['descuentos_linea'], $maxSinCosto);
+                DescuentoVenta::validarTopeSinCosto(
+                    $detalles,
+                    $preparacionStock['costos'],
+                    $preparacionStock['descuentos_linea'],
+                    $maxSinCosto,
+                    $preparacionStock['descuentos_componentes'],
+                    $preparacionStock['componentes']
+                );
             }
             $dataVenta = array_merge($dataVenta, $this->comprobantes->siguiente());
             if (!$this->db->table('ventas')->insert($dataVenta)) {
@@ -212,7 +235,12 @@ final class VentaRegistroService
         } catch (\Throwable $e) {
             $this->db->transRollback();
             $this->vouchers->descartar($vouchersNuevos);
-            log_message('error', 'Error en VentaService::registrar: ' . $e->getMessage());
+            log_message(
+                'error',
+                'Error en VentaService::registrar: ' . $e->getMessage()
+                . ' | ' . $e->getFile() . ':' . $e->getLine()
+                . ' | ' . $e->getTraceAsString()
+            );
             session()->setFlashdata('error', 'No se pudo registrar la venta. Inténtelo nuevamente.');
             return false;
         }

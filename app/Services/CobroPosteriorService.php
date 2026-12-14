@@ -28,9 +28,13 @@ class CobroPosteriorService
             ->join('pagoventa p', 'p.idventa = v.idventa', 'left')->where('v.idventa', $venta)
             ->groupBy('v.idventa, v.total, v.fechaanulacion')->get()->getRowArray();
         if (!$fila) throw new InvalidArgumentException('La venta no existe.');
+        $devuelto = $this->db->tableExists('devoluciones')
+            ? ($this->db->table('devoluciones')->selectSum('total', 'total')->where('idventa', $venta)->where('estado', 'EJECUTADA')->get()->getRow('total') ?? '0.00')
+            : '0.00';
         $total = CobroVenta::centimos($fila['total']);
         $pagado = CobroVenta::centimos((string) $fila['pagado']);
-        return $fila + ['saldo' => number_format(max(0, $total - $pagado) / 100, 2, '.', '')];
+        $devueltoCent = CobroVenta::centimos((string) $devuelto);
+        return $fila + ['saldo' => number_format(max(0, $total - $pagado - $devueltoCent) / 100, 2, '.', '')];
     }
 
     public function registrar(int $venta, int $apertura, array $pago, ?UploadedFile $archivo, ?int $tecnico, ?int $cuota, int $usuario, string $token): int

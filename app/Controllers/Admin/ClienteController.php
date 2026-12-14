@@ -54,6 +54,142 @@ class ClienteController extends BaseController
         return view('clientes/index', $data);
     }
 
+    public function consultarDocumento($tipo = null, $numero = null)
+    {
+        $tipo   = strtoupper(trim((string) $tipo));
+        $numero = trim((string) $numero);
+
+        if ($tipo === 'DNI' && (strlen($numero) !== 8 || !ctype_digit($numero))) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'El DNI debe contener 8 dígitos numéricos.'
+            ]);
+        }
+
+        if ($tipo === 'RUC' && (strlen($numero) !== 11 || !ctype_digit($numero))) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'El RUC debe contener 11 dígitos numéricos.'
+            ]);
+        }
+
+        if (!in_array($tipo, ['DNI', 'RUC'])) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Tipo de documento no soportado para consulta automática.'
+            ]);
+        }
+
+        $existente = $this->personaModel->where('numerodoc', $numero)->first();
+        if ($existente) {
+            $nombreCompleto = $tipo === 'RUC'
+                ? ($existente['razonsocial'] ?? '')
+                : trim(($existente['nombres'] ?? '') . ' ' . ($existente['apellidos'] ?? ''));
+
+            return $this->response->setJSON([
+                'success'         => true,
+                'tipo'            => $tipo,
+                'nombres'         => $existente['nombres'] ?? '',
+                'apellidos'       => $existente['apellidos'] ?? '',
+                'razonsocial'     => $existente['razonsocial'] ?? '',
+                'nombre_completo' => $nombreCompleto,
+                'telefono'        => $existente['telefono'] ?? '',
+                'direccion'       => $existente['direccion'] ?? ''
+            ]);
+        }
+
+        $token = trim((string) env('APISPERU_TOKEN'));
+        if (empty($token)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Token de APIsPERU no configurado en el archivo .env.'
+            ]);
+        }
+
+        $endpoint = $tipo === 'DNI' ? '/api/v1/dni/' : '/api/v1/ruc/';
+        $url      = 'https://dniruc.apisperu.com' . $endpoint . $numero . '?token=' . urlencode($token);
+
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
+
+        $response  = curl_exec($ch);
+        $httpCode  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($httpCode === 200 && $response) {
+            $data = json_decode($response, true);
+
+            if (isset($data['success']) && $data['success'] === false) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => $data['message'] ?? "No se encontró el {$tipo}."
+                ]);
+            }
+
+            if ($tipo === 'DNI') {
+                $nombres   = trim((string) ($data['nombres'] ?? ''));
+                $apellidos = trim(($data['apellidoPaterno'] ?? '') . ' ' . ($data['apellidoMaterno'] ?? ''));
+
+                return $this->response->setJSON([
+                    'success'         => true,
+                    'tipo'            => 'DNI',
+                    'nombres'         => $nombres,
+                    'apellidos'       => $apellidos,
+                    'razonsocial'     => '',
+                    'nombre_completo' => trim($nombres . ' ' . $apellidos),
+                    'telefono'        => '',
+                    'direccion'       => ''
+                ]);
+            }
+
+            $razonSocial = trim((string) ($data['razonSocial'] ?? ''));
+            $direccion   = trim((string) ($data['direccion'] ?? ''));
+            $telefono    = (!empty($data['telefonos']) && is_array($data['telefonos']))
+                ? trim((string) $data['telefonos'][0])
+                : '';
+
+            $ubigeoTexto = array_filter([
+                $data['distrito'] ?? '',
+                $data['provincia'] ?? '',
+                $data['departamento'] ?? ''
+            ], fn($v) => $v !== '' && $v !== '-');
+
+            if ($direccion !== '' && $direccion !== '-' && !empty($ubigeoTexto)) {
+                $direccion .= ' - ' . implode(', ', $ubigeoTexto);
+            }
+
+            return $this->response->setJSON([
+                'success'         => true,
+                'tipo'            => 'RUC',
+                'nombres'         => '',
+                'apellidos'       => '',
+                'razonsocial'     => $razonSocial !== '-' ? $razonSocial : '',
+                'nombre_completo' => $razonSocial !== '-' ? $razonSocial : '',
+                'telefono'        => $telefono !== '-' ? $telefono : '',
+                'direccion'       => $direccion !== '-' ? $direccion : ''
+            ]);
+        }
+
+        if ($httpCode === 404) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => "No se encontró el {$tipo} en RENIEC/SUNAT. Puedes ingresarlo manualmente."
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => false,
+            'message' => "Error al consultar APIsPERU (HTTP {$httpCode}): {$curlError}"
+        ]);
+    }
+
+
     public function guardar(): RedirectResponse
     {
         $idPersonaRaw = trim((string) $this->request->getPost('idpersona'));
@@ -73,7 +209,6 @@ class ClienteController extends BaseController
         }
 
         $reglas = $this->personaModel->reglasCliente((string) $datosPersona['tipodoc']);
-        // Se conserva la política existente de no repetir documentos en el directorio.
         $reglas['numerodoc'] .= '|is_unique[personas.numerodoc,idpersona,' . ($idPersona ?: 'NULL') . ']';
 
         $mensajes = [

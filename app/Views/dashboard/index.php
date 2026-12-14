@@ -51,7 +51,7 @@ $indicadores = [
                 <div class="d-flex justify-content-between align-items-start mb-3">
                     <div>
                         <h5 class="df-heading">Evolución de ventas</h5>
-                        <div class="df-sub">Importes registrados · últimos 7 días</div>
+                        <div class="df-sub">Importes netos · últimos 7 días</div>
                     </div>
                     <i class="bi bi-graph-up-arrow df-accent"></i>
                 </div>
@@ -70,7 +70,7 @@ $indicadores = [
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
                         <h5 class="df-heading">Productos más vendidos</h5>
-                        <div class="df-sub">Top 5 por unidades vendidas · histórico</div>
+                        <div class="df-sub">Top 5 por unidades netas vendidas · histórico</div>
                     </div>
                     <i class="bi bi-trophy df-accent"></i>
                 </div>
@@ -158,7 +158,7 @@ $indicadores = [
                         <th class="ps-3">Comprobante</th>
                         <th>Cliente</th>
                         <th>Fecha</th>
-                        <th class="text-end">Total</th>
+                        <th class="text-end">Total neto</th>
                         <th class="text-center pe-3">Documento</th>
                     </tr>
                 </thead>
@@ -175,12 +175,17 @@ $indicadores = [
                             if ($cliente === '') {
                                 $cliente = $venta['razonsocial'] ?? 'Sin nombre';
                             }
+                            $totalDevuelto = (float) ($venta['total_devuelto'] ?? 0);
                             ?>
                             <tr>
                                 <td class="ps-3 fw-semibold"><?= esc($comprobante) ?></td>
                                 <td><?= esc($cliente) ?></td>
                                 <td class="text-muted"><?= esc(date('d/m/Y H:i', strtotime($venta['fecha']))) ?></td>
-                                <td class="text-end fw-bold">S/ <?= number_format((float) $venta['total'], 2) ?><?= !empty($venta['fechaanulacion']) ? ' (anulada)' : '' ?></td>
+                                <td class="text-end">
+                                    <strong>S/ <?= number_format((float) ($venta['total_neto'] ?? $venta['total']), 2) ?></strong>
+                                    <?php if ($totalDevuelto > 0): ?><small class="d-block text-muted">Devolución: S/ <?= number_format($totalDevuelto, 2) ?></small><?php endif; ?>
+                                    <?= !empty($venta['fechaanulacion']) ? '<small class="d-block text-danger">Anulada</small>' : '' ?>
+                                </td>
                                 <td class="text-center pe-3">
                                     <span class="badge bg-light text-secondary border">
                                         <?= !empty($venta['fechaanulacion']) ? 'Anulada' : (!empty($venta['estafacturado']) ? 'Facturado' : 'Emitido') ?>

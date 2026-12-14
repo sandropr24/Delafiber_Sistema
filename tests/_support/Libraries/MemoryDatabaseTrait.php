@@ -43,9 +43,9 @@ trait MemoryDatabaseTrait
             if (!array_key_exists($nombre, $estado->tablas)) throw new \LogicException('Tabla no prevista: ' . $nombre);
             $f = (object) ['where' => [], 'in' => []];
             $b = $this->getMockBuilder(BaseBuilder::class)->disableOriginalConstructor()->onlyMethods([
-                'select', 'join', 'where', 'whereIn', 'orderBy', 'get', 'countAllResults', 'insert', 'update',
+                'select', 'distinct', 'join', 'where', 'whereIn', 'orderBy', 'get', 'countAllResults', 'insert', 'update',
             ])->getMock();
-            foreach (['select', 'join', 'orderBy'] as $m) $b->method($m)->willReturnSelf();
+            foreach (['select', 'distinct', 'join', 'orderBy'] as $m) $b->method($m)->willReturnSelf();
             $b->method('where')->willReturnCallback(function ($key, $valor = null) use ($b, $f) {
                 $f->where[preg_replace('/^[a-z]+\./', '', $key)] = $valor;
                 return $b;

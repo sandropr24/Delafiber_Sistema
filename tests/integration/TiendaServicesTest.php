@@ -22,6 +22,11 @@ final class TiendaServicesTest extends CIUnitTestCase
             'CREATE TABLE producto_imagenes (idproducto_imagen INTEGER PRIMARY KEY AUTOINCREMENT, idproducto INTEGER, imagen TEXT, orden INTEGER DEFAULT 0)',
             'CREATE TABLE producto_especificaciones (idespecificacion INTEGER PRIMARY KEY AUTOINCREMENT, idproducto INTEGER, nombre TEXT, valor TEXT, orden INTEGER DEFAULT 0)',
             'CREATE TABLE locales (idlocal INTEGER PRIMARY KEY, nombrelocal TEXT, tipolocal TEXT)',
+            'CREATE TABLE roles (idrol INTEGER PRIMARY KEY, rol TEXT)',
+            'CREATE TABLE usuarios (idusuario INTEGER PRIMARY KEY, idrol INTEGER, estado INTEGER)',
+            'CREATE TABLE usuario_local (idusuario INTEGER, idlocal INTEGER)',
+            'CREATE TABLE notificaciones (idnotificacion INTEGER PRIMARY KEY AUTOINCREMENT, idusuario INTEGER, idtransferencia INTEGER, tipo TEXT, titulo TEXT, mensaje TEXT, url TEXT, leida INTEGER, created_at TEXT, fecha_lectura TEXT, clave_evento CHAR(64))',
+            'CREATE UNIQUE INDEX uq_notificaciones_usuario_evento ON notificaciones (idusuario, clave_evento)',
             'CREATE TABLE estadopedido (idestado INTEGER PRIMARY KEY, codigo TEXT, estado TEXT)',
             'CREATE TABLE kardex (idkardex INTEGER PRIMARY KEY, idproducto INTEGER, idlocal INTEGER, stockactual NUMERIC)',
             'CREATE TABLE reservas_stock (idreserva INTEGER PRIMARY KEY, idventa INTEGER, idkardex INTEGER, cantidad NUMERIC, estado TEXT)',
@@ -42,6 +47,9 @@ final class TiendaServicesTest extends CIUnitTestCase
             ['idproducto' => 2, 'idcategoria' => 1, 'idmarca' => null, 'idunidad' => 1, 'tipo' => 'SERVICIO', 'nombre' => 'Instalacion', 'descripcion' => '', 'modelo' => null, 'precioventa' => 80, 'preciocosto' => 10, 'imagen' => null, 'garantiameses' => 0, 'controlastock' => 0, 'controlaserie' => 0, 'estado' => 0],
         ]);
         $this->db->table('locales')->insert(['idlocal' => 1, 'nombrelocal' => 'Principal', 'tipolocal' => 'TIENDA']);
+        $this->db->table('roles')->insert(['idrol' => 1, 'rol' => 'Administrador']);
+        $this->db->table('usuarios')->insert(['idusuario' => 7, 'idrol' => 1, 'estado' => 1]);
+        $this->db->table('usuario_local')->insert(['idusuario' => 7, 'idlocal' => 1]);
         $this->db->table('estadopedido')->insert(['idestado' => 1, 'codigo' => 'PENDIENTE', 'estado' => 'Pendiente']);
         $this->db->table('kardex')->insert(['idkardex' => 1, 'idproducto' => 1, 'idlocal' => 1, 'stockactual' => 10]);
     }
@@ -182,6 +190,8 @@ final class TiendaServicesTest extends CIUnitTestCase
         $this->assertSame('1446', (string) $cabecera['total']);
         $this->assertSame(hash('sha256', $pedido['token']), $web['token_seguimiento_hash']);
         $this->assertNotSame($pedido['token'], $web['token_seguimiento_hash']);
+        $notificacion = $this->db->table('notificaciones')->where('idusuario', 7)->get()->getRowArray();
+        $this->assertSame('PEDIDO_WEB_NUEVO', $notificacion['tipo']);
         $this->assertTrue($pedido['correo_enviado']);
         $this->assertCount(1, $transportador->mensajes);
         $this->assertStringContainsString('/seguimiento/' . $pedido['token'], $transportador->mensajes[0]['mensaje']);

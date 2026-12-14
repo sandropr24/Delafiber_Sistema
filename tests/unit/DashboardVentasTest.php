@@ -26,18 +26,21 @@ final class DashboardVentasTest extends CIUnitTestCase
         parent::tearDown();
     }
 
-    public function testTodosLosBloquesDeVentasExcluyenAnulacionesYConservanSusFiltros(): void
+    public function testTodosLosBloquesDeVentasExcluyenAnulacionesYDescuentanDevoluciones(): void
     {
         $hoy = date('Y-m-d');
         $consultas = [
             ['ventas', 'fechaanulacion', ['monto_hoy' => '120.50']],
             ['kardex', null, []],
+            ['kardex k', 'k.stockactual <= k.minima', []],
             ['productos', null, []],
             ['cotizacion', null, []],
             ['entregas', null, []],
-            ['ventas', 'ventas.fechaanulacion', [['idventa' => 7]]],
-            ['detventa dv', 'v.fechaanulacion', [['idproducto' => 1, 'unidades' => 2]]],
-            ['ventas', 'fechaanulacion', [['dia' => $hoy, 'monto' => '120.50']]],
+            ['ventas', 'ventas.fechaanulacion', [[
+                'idventa' => 7, 'total' => '318.00', 'total_devuelto' => '159.00', 'total_neto' => '159.00',
+            ]]],
+            ['detventa dv', 'v.fechaanulacion', [['idproducto' => 1, 'unidades' => '1.00', 'importe' => '159.00']]],
+            ['ventas', 'ventas.fechaanulacion', [['dia' => $hoy, 'monto' => '120.50']]],
         ];
         $db = $this->getMockBuilder(Connection::class)->disableOriginalConstructor()->onlyMethods(['table', 'query', 'connect'])->getMock();
         $db->expects($this->never())->method('query');
@@ -50,9 +53,9 @@ final class DashboardVentasTest extends CIUnitTestCase
                 $this->assertSame($esperada, $tabla);
                 $condiciones = [];
                 $builder = $this->getMockBuilder(BaseBuilder::class)->disableOriginalConstructor()->onlyMethods([
-                    'select', 'selectSum', 'where', 'whereIn', 'join', 'groupBy', 'orderBy', 'limit', 'get', 'countAllResults',
+                    'select', 'selectSum', 'where', 'whereIn', 'join', 'groupBy', 'having', 'orderBy', 'limit', 'get', 'countAllResults',
                 ])->getMock();
-                foreach (['select', 'selectSum', 'whereIn', 'join', 'groupBy', 'orderBy', 'limit'] as $metodo) {
+                foreach (['select', 'selectSum', 'whereIn', 'join', 'groupBy', 'having', 'orderBy', 'limit'] as $metodo) {
                     $builder->method($metodo)->willReturnSelf();
                 }
                 $builder->method('where')->willReturnCallback(function ($clave, $valor = null) use (&$condiciones, $builder) {
@@ -63,11 +66,12 @@ final class DashboardVentasTest extends CIUnitTestCase
                 $builder->method('get')->willReturnCallback(function () use (&$condiciones, $filtroAnulacion, $datos, $n, $hoy) {
                     $this->assertArrayHasKey($filtroAnulacion, $condiciones);
                     $this->assertNull($condiciones[$filtroAnulacion]);
-                    if (in_array($n, [0, 7], true)) {
-                        $this->assertSame(($n === 0 ? $hoy : date('Y-m-d', strtotime('-6 days'))) . ' 00:00:00', $condiciones['fecha >=']);
-                        $this->assertSame(date('Y-m-d', strtotime('+1 day')) . ' 00:00:00', $condiciones['fecha <']);
+                    if (in_array($n, [0, 8], true)) {
+                        $prefijoFecha = $n === 0 ? 'fecha' : 'ventas.fecha';
+                        $this->assertSame(($n === 0 ? $hoy : date('Y-m-d', strtotime('-6 days'))) . ' 00:00:00', $condiciones[$prefijoFecha . ' >=']);
+                        $this->assertSame(date('Y-m-d', strtotime('+1 day')) . ' 00:00:00', $condiciones[$prefijoFecha . ' <']);
                     }
-                    if ($n === 6) $this->assertSame('PRODUCTO', $condiciones['p.tipo']);
+                    if ($n === 7) $this->assertSame('PRODUCTO', $condiciones['p.tipo']);
                     $resultado = $this->createMock(ResultInterface::class);
                     $resultado->method('getRowArray')->willReturn($datos);
                     $resultado->method('getResultArray')->willReturn($datos);
@@ -80,7 +84,10 @@ final class DashboardVentasTest extends CIUnitTestCase
         $renderer = $this->getMockBuilder(View::class)->disableOriginalConstructor()->onlyMethods(['setData', 'render'])->getMock();
         $renderer->expects($this->once())->method('setData')->willReturnCallback(function ($datos) use ($renderer) {
             $this->assertSame(120.5, $datos['totalVentasHoy']);
-            $this->assertSame([['idventa' => 7]], $datos['ultimasVentas']);
+            $this->assertSame('159.00', $datos['ultimasVentas'][0]['total_neto']);
+            $this->assertSame('159.00', $datos['ultimasVentas'][0]['total_devuelto']);
+            $this->assertSame('1.00', $datos['masVendidos'][0]['unidades']);
+            $this->assertSame('159.00', $datos['masVendidos'][0]['importe']);
             $this->assertCount(7, $datos['graficoMontos']);
             $this->assertSame([0, 0, 0, 0, 0, 0, 120.5], $datos['graficoMontos']);
             return $renderer;

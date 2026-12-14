@@ -12,6 +12,7 @@ $routes->post('carrito/actualizar', 'TiendaController::actualizarCarrito', ['fil
 $routes->post('carrito/eliminar/(:num)', 'TiendaController::eliminarCarrito/$1');
 $routes->get('checkout', 'TiendaController::checkout');
 $routes->post('checkout', 'TiendaController::confirmarCheckout', ['filter' => ['throttle:checkout-ip,5,600', 'throttleemail:checkout-email,3,3600,email']]);
+$routes->get('seguimiento/(:segment)/estado', 'TiendaController::estadoSeguimiento/$1');
 $routes->get('seguimiento/(:segment)', 'TiendaController::seguimiento/$1');
 $routes->get('cliente/login', 'TiendaController::login');
 $routes->post('cliente/login', 'TiendaController::autenticar', ['filter' => 'throttle:cliente-login,10,900']);
@@ -128,8 +129,10 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('/', 'ClienteController::index');
         $routes->post('guardar', 'ClienteController::guardar');
         $routes->post('cambiarestado/(:num)', 'ClienteController::cambiarEstado/$1');
+        $routes->get('consultar-documento/(:alpha)/(:num)', 'ClienteController::consultarDocumento/$1/$2');
     });
     $routes->post('clientes/guardar-express', 'VentaController::guardarClienteExpress', ['filter' => 'auth:Administrador,Vendedor']);
+
 
     $routes->group('ventas', ['filter' => 'auth:Administrador,Vendedor'], static function ($routes) {
         $routes->get('', 'VentaController::index');
@@ -145,6 +148,8 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->post('revisar-anulacion/(:num)', 'VentaAnulacionController::revisar/$1', ['filter' => 'auth:Administrador']);
         $routes->post('ejecutar-anulacion/(:num)', 'VentaAnulacionController::ejecutar/$1', ['filter' => 'auth:Administrador']);
         $routes->post('reembolsar/(:num)', 'VentaAnulacionController::reembolsar/$1', ['filter' => 'auth:Administrador']);
+        $routes->post('devolver/(:num)', 'DevolucionController::devolver/$1', ['filter' => 'auth:Administrador']);
+        $routes->post('devoluciones/reembolsar/(:num)', 'DevolucionController::reembolsar/$1', ['filter' => 'auth:Administrador']);
     });
 
     $routes->group('pedidos', ['filter' => 'auth:Administrador,Vendedor'], static function ($routes) {

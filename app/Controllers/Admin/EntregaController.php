@@ -19,6 +19,40 @@ class EntregaController extends BaseController
         $this->tecnicoModel = model(TecnicoModel::class);
     }
 
+    private function notificarEntregaProgramadaHoy($db, array $entrega, int $idTecnico, string $fecha): void
+    {
+        if ($fecha !== date('Y-m-d') || in_array($entrega['estado'] ?? '', ['ENTREGADO', 'CANCELADO'], true)) {
+            return;
+        }
+        $venta = $db->table('ventas')->select('idlocal, serie, numero')->where('idventa', (int) $entrega['idventa'])->get()->getRowArray();
+        if (!$venta) {
+            throw new \RuntimeException('No se encontró la venta asociada a la entrega.');
+        }
+        $notificaciones = new \App\Services\NotificationService($db);
+        $numero = trim((string) $venta['serie'] . '-' . (string) $venta['numero'], '-');
+        $clave = 'entrega-hoy:' . (int) $entrega['identrega'] . ':' . $fecha;
+        $titulo = 'Entrega programada para hoy';
+        $mensaje = 'La entrega de la venta ' . $numero . ' está programada para hoy.';
+        $url = 'admin/entregas';
+        $notificaciones->notificarUsuarios(
+            $notificaciones->usuariosTecnico($idTecnico),
+            $clave,
+            \App\Services\NotificationService::TYPE_DELIVERY_TODAY,
+            $titulo,
+            $mensaje,
+            $url
+        );
+        $notificaciones->notificarUsuariosDeLocal(
+            (int) $venta['idlocal'],
+            ['Administrador', 'Operador', 'Vendedor'],
+            $clave,
+            \App\Services\NotificationService::TYPE_DELIVERY_TODAY,
+            $titulo,
+            $mensaje,
+            $url
+        );
+    }
+
     public function index()
     {
         return view('entregas/index', [
@@ -67,12 +101,23 @@ class EntregaController extends BaseController
         $idEntrega = (int) $this->request->getPost('identrega');
         $nuevoEstado = (string) $this->request->getPost('estado');
         $idTecnico = $this->request->getPost('idtecnico');
+        $fechaProgramada = trim((string) $this->request->getPost('fecha_programada'));
 
-        if ($idEntrega <= 0 || !in_array($nuevoEstado, ['PENDIENTE', 'EN_CAMINO', 'ENTREGADO'], true)) {
+        if ($idEntrega <= 0 || !in_array($nuevoEstado, ['PENDIENTE', 'REPROGRAMADO', 'EN_CAMINO', 'ENTREGADO'], true)) {
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Entrega o estado inválido.',
             ]);
+        }
+        $fecha = null;
+        if ($fechaProgramada !== '') {
+            $fecha = \DateTimeImmutable::createFromFormat('!Y-m-d', $fechaProgramada);
+            if (!$fecha || $fecha->format('Y-m-d') !== $fechaProgramada || $fechaProgramada < date('Y-m-d')) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'La fecha programada debe ser hoy o una fecha posterior.',
+                ]);
+            }
         }
 
         $db = \Config\Database::connect();
@@ -102,7 +147,7 @@ class EntregaController extends BaseController
                 throw new \RuntimeException('Transición no permitida: ' . $estadoAnterior . ' a ' . $nuevoEstado . '. Resuelve las incidencias antes de continuar.');
             }
 
-            $actualizar = ['estado' => $nuevoEstado];
+            $actualizar = ['estado' => $nuevoEstado, 'fecha_programada' => $fecha?->format('Y-m-d')];
 
             if ($idTecnico !== null && $idTecnico !== '') {
                 $tecnico = $this->tecnicoModel->find((int) $idTecnico);
@@ -149,6 +194,15 @@ class EntregaController extends BaseController
                 ])) {
                     throw new \RuntimeException('No se pudo registrar el historial del cambio.');
                 }
+            }
+            $entrega['estado'] = $nuevoEstado;
+            if ($fecha) {
+                $this->notificarEntregaProgramadaHoy(
+                    $db,
+                    $entrega,
+                    (int) ($actualizar['idtecnico'] ?? $entrega['idtecnico'] ?? 0),
+                    $fecha->format('Y-m-d')
+                );
             }
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Falló una operación de base de datos.');
@@ -267,7 +321,11 @@ class EntregaController extends BaseController
             if (!$entrega || in_array($entrega['estado'], ['ENTREGADO', 'CANCELADO'], true)) {
                 throw new \RuntimeException('La entrega no existe o ya está cerrada.');
             }
-            if (!$db->table('entregas')->where('identrega', $id)->update(['estado' => $estadoNuevo])) {
+            $actualizarEntrega = ['estado' => $estadoNuevo];
+            if ($fecha) {
+                $actualizarEntrega['fecha_programada'] = $fecha->format('Y-m-d');
+            }
+            if (!$db->table('entregas')->where('identrega', $id)->update($actualizarEntrega)) {
                 throw new \RuntimeException('No se pudo actualizar el estado.');
             }
             $ahora = date('Y-m-d H:i:s');
@@ -284,6 +342,15 @@ class EntregaController extends BaseController
                 'created_at' => $ahora,
             ])) {
                 throw new \RuntimeException('No se pudo registrar la incidencia.');
+            }
+            if ($fecha) {
+                $entrega['estado'] = $estadoNuevo;
+                $this->notificarEntregaProgramadaHoy(
+                    $db,
+                    $entrega,
+                    (int) ($entrega['idtecnico'] ?? 0),
+                    $fecha->format('Y-m-d')
+                );
             }
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('La transacción no se completó.');

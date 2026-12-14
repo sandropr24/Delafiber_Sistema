@@ -1,6 +1,6 @@
                 <div class="card border shadow-sm rounded-3 mb-3 venta-pago">
                     <div class="card-header ventas-section-header venta-pago-header--compacto">
-                        <span class="ventas-paso" aria-hidden="true">02</span>
+                        <span class="ventas-paso" aria-hidden="true">03</span>
                         <div>
                             <h2>Métodos de pago</h2>
                             <p>Distribuye el total y registra el cobro.</p>
@@ -99,12 +99,6 @@
                             <div class="col-md-6" id="campoReferenciaPago" hidden><label for="inputReferenciaPago" class="form-label">Referencia de operación</label><input id="inputReferenciaPago" class="form-control" maxlength="8" placeholder="Para pagos electrónicos"></div>
                             <div class="col-md-6" id="campoRecibidoPago" hidden><label for="inputRecibidoPago" class="form-label">Efectivo recibido (S/)</label><input id="inputRecibidoPago" type="number" step="0.01" min="0" class="form-control" placeholder="Igual al monto si se deja vacío"></div>
                             <div class="col-12">
-                                <div class="venta-pagos-rapidos" aria-label="Pagos rápidos">
-                                    <button id="btnCompletarPago" type="button" class="btn btn-sm btn-light border">Monto exacto</button>
-                                    <?php foreach ([10, 20, 50, 100] as $billete): ?>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-efectivo="<?= $billete ?>" title="Efectivo recibido: S/ <?= $billete ?>">S/ <?= $billete ?></button>
-                                    <?php endforeach; ?>
-                                </div>
                                 <p id="previewVuelto" hidden class="small text-success fw-semibold mt-2 mb-0" aria-live="polite">Seleccione efectivo para calcular el vuelto.</p>
                             </div>
                         </div>

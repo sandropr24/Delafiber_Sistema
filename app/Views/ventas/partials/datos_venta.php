@@ -39,9 +39,9 @@
                         <div class="venta-barra-grupo">
                             <label for="lineaVenta" class="form-label">Línea <span class="text-danger">*</span></label>
                             <select name="idlinea" id="lineaVenta" class="form-select form-select-sm" required>
-                                <option value="">Seleccione</option>
+                                <option value="">Seleccionar...</option>
                                 <?php foreach ($lineas as $x): ?>
-                                    <option value="<?= esc($x['idlinea']) ?>" <?= (int) ($x['idlinea']) === (int) ($lineaInicial ?? 0) ? 'selected' : '' ?>><?= esc($x['nombre'] ?? $x['linea'] ?? $x['idlinea']) ?></option>
+                                    <option value="<?= esc($x['idlinea']) ?>"><?= esc($x['nombre'] ?? $x['linea'] ?? $x['idlinea']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -50,23 +50,29 @@
                         <div class="venta-barra-grupo">
                             <label for="canalVenta" class="form-label">Canal <span class="text-danger">*</span></label>
                             <select name="idcanal" id="canalVenta" class="form-select form-select-sm" required>
-                                <option value="">Seleccione</option>
+                                <option value="">Seleccionar...</option>
                                 <?php foreach ($canales as $x): ?>
-                                    <option value="<?= esc($x['idcanal']) ?>" <?= (int) ($x['idcanal']) === (int) ($canalInicial ?? 0) ? 'selected' : '' ?>><?= esc($x['nombre'] ?? $x['canal'] ?? $x['idcanal']) ?></option>
+                                    <option value="<?= esc($x['idcanal']) ?>"><?= esc($x['nombre'] ?? $x['canal'] ?? $x['idcanal']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
 
                         <!-- Estado -->
-                        <div class="venta-barra-grupo">
-                            <label for="estadoInicialVenta" class="form-label">Estado <span class="text-danger">*</span></label>
-                            <select name="idestado" id="estadoInicialVenta" class="form-select form-select-sm" required>
-                                <option value="">Seleccione</option>
-                                <?php foreach ($estadosVenta as $x): ?>
-                                    <option value="<?= esc($x['idestado']) ?>" <?= (int) $x['idestado'] === (int) $estadoInicial ? 'selected' : '' ?>><?= esc($x['estado']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                        <details class="venta-opciones-extra" style="flex-basis: 100%; margin-top: .25rem;">
+                            <summary class="small text-muted" style="cursor: pointer; user-select: none;">Opciones adicionales (Estado)</summary>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                <!-- Estado -->
+                                <div class="venta-barra-grupo">
+                                    <label for="estadoInicialVenta" class="form-label">Estado <span class="text-danger">*</span></label>
+                                    <select name="idestado" id="estadoInicialVenta" class="form-select form-select-sm" required>
+                                        <option value="">Seleccione</option>
+                                        <?php foreach ($estadosVenta as $x): ?>
+                                            <option value="<?= esc($x['idestado']) ?>" <?= (int) $x['idestado'] === (int) $estadoInicial ? 'selected' : '' ?>><?= esc($x['estado']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                        </details>
 
                         <input type="hidden" name="tipodocumento" value="NOTA_VENTA">
                     </div>

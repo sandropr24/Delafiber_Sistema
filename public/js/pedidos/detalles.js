@@ -4,9 +4,11 @@ document.addEventListener('DOMContentLoaded', () => {
             event.preventDefault();
             if (form.dataset.enviando) return;
             form.dataset.enviando = 'confirmando';
-            const confirmado = window.Swal
-                ? (await Swal.fire({ icon: 'question', title: 'Confirmar operación', text: form.dataset.confirmacion, showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Volver', confirmButtonColor: '#32005a' })).isConfirmed
-                : window.confirm(form.dataset.confirmacion);
+            const confirmado = await window.AppDialogs.confirm(form.dataset.confirmacion, {
+                title: 'Confirmar operación',
+                confirmButtonText: 'Continuar',
+                cancelButtonText: 'Volver',
+            });
             if (!confirmado) { delete form.dataset.enviando; return; }
             form.dataset.enviando = 'enviando';
             form.querySelector('button[type="submit"]').disabled = true;

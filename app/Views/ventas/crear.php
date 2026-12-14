@@ -2,6 +2,26 @@
 <?= $this->section('styles') ?>
 <link rel="stylesheet" href="<?= base_url('css/ventas/crear.css') ?>?v=<?= filemtime(FCPATH . 'css/ventas/crear.css') ?>">
 <link rel="stylesheet" href="<?= base_url('css/ventas/interfaz.css') ?>?v=<?= filemtime(FCPATH . 'css/ventas/interfaz.css') ?>">
+<?php
+/** @var array<string> $requestToken **/
+?>
+<style>
+    .series-seleccionadas {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: .35rem;
+        align-items: start;
+    }
+
+    .series-seleccionadas small,
+    .series-seleccionadas .form-text,
+    .series-seleccionadas p {
+        grid-column: 1 / -1;
+        font-size: .72rem;
+        color: #6c757d;
+        margin: 0;
+    }
+</style>
 <?= $this->endSection() ?>
 <?= $this->section('contenido') ?>
 <?php
@@ -65,14 +85,14 @@ foreach ([$datosPedido ?? [], $oldVenta] as $origenEntrega) {
         </div>
         <div class="df-venta-grid">
             <div class="venta-principal">
-<?= $this->include('ventas/partials/datos_venta') ?>
+                <?= $this->include('ventas/partials/datos_venta') ?>
 
-<?= $this->include('ventas/partials/catalogo_venta') ?>
+                <?= $this->include('ventas/partials/catalogo_venta') ?>
                 <?= view('pedidos/_solicitud_web', ['datosWeb' => $pedidoSeleccionado['datos_web'] ?? null, 'observacionesPedido' => $pedidoSeleccionado['observaciones'] ?? null]) ?>
-<?= $this->include('ventas/partials/metodos_pago_venta') ?>
+                <?= $this->include('ventas/partials/metodos_pago_venta') ?>
             </div>
             <aside class="venta-cobro" aria-label="Resumen y confirmación de la venta">
-<?= view('ventas/partials/resumen_venta', ['entregaFormulario' => $entregaFormulario, 'tecnicosEntrega' => $tecnicosEntrega]) ?>
+                <?= view('ventas/partials/resumen_venta', ['entregaFormulario' => $entregaFormulario, 'tecnicosEntrega' => $tecnicosEntrega]) ?>
             </aside>
         </div>
     </form>
@@ -89,17 +109,91 @@ foreach ([$datosPedido ?? [], $oldVenta] as $origenEntrega) {
     (() => {
         const form = document.getElementById('formClienteExpress');
         if (!form) return;
+
         const tipo = form.querySelector('[name="tipodoc"]');
         const documento = form.querySelector('[name="documento"]');
+        const nombreInput = form.querySelector('[name="nombre"]');
+        const telefonoInput = form.querySelector('[name="telefono"]');
+        const btnConsultar = document.getElementById('btnConsultarDocExpress');
+        const estadoConsulta = document.getElementById('estadoConsultaExpress');
+        const baseUrl = <?= json_encode(base_url()) ?>;
 
         function actualizarDocumento() {
-            const longitud = tipo.value === 'RUC' ? 11 : 8;
+            const esRuc = tipo.value === 'RUC';
+            const longitud = esRuc ? 11 : 8;
+
             documento.setAttribute('maxlength', String(longitud));
             documento.setAttribute('minlength', String(longitud));
             documento.setAttribute('pattern', `[0-9]{${longitud}}`);
             documento.title = `Ingrese exactamente ${longitud} dígitos para ${tipo.value}.`;
+
+            if (esRuc) {
+                nombreInput.removeAttribute('pattern');
+                nombreInput.title = 'Ingrese la razón social.';
+            } else {
+                nombreInput.setAttribute('pattern', '[^0-9]+');
+                nombreInput.title = 'El nombre no debe contener números.';
+            }
+
+            if (estadoConsulta) {
+                estadoConsulta.textContent = '';
+                estadoConsulta.className = 'text-muted d-block mt-1';
+            }
         }
+
+        async function consultarDocumentoExpress() {
+            const tipoVal = tipo.value;
+            const numVal = documento.value.trim();
+            const longitud = tipoVal === 'RUC' ? 11 : 8;
+
+            if (numVal.length !== longitud) {
+                estadoConsulta.className = 'text-danger d-block mt-1';
+                estadoConsulta.textContent = `Ingrese ${longitud} dígitos para consultar ${tipoVal}.`;
+                return;
+            }
+
+            btnConsultar.disabled = true;
+            estadoConsulta.className = 'text-primary d-block mt-1';
+            estadoConsulta.textContent = `Consultando ${tipoVal}...`;
+
+            try {
+                const res = await fetch(`${baseUrl}admin/clientes/consultar-documento/${tipoVal}/${numVal}`);
+                const data = await res.json();
+
+                if (!data.success) {
+                    estadoConsulta.className = 'text-danger d-block mt-1';
+                    estadoConsulta.textContent = data.message || 'No se encontraron datos.';
+                    return;
+                }
+
+                if (data.nombre_completo) {
+                    nombreInput.value = data.nombre_completo;
+                }
+                if (data.telefono) {
+                    telefonoInput.value = data.telefono.replace(/[^0-9]/g, '').slice(0, 9);
+                }
+
+                estadoConsulta.className = 'text-success d-block mt-1';
+                estadoConsulta.textContent = 'Datos completados correctamente.';
+            } catch (error) {
+                estadoConsulta.className = 'text-danger d-block mt-1';
+                estadoConsulta.textContent = 'Error de conexión al consultar el documento.';
+            } finally {
+                btnConsultar.disabled = false;
+            }
+        }
+
         tipo.addEventListener('change', actualizarDocumento);
+        btnConsultar?.addEventListener('click', consultarDocumentoExpress);
+        documento.addEventListener('input', () => {
+            documento.value = documento.value.replace(/[^0-9]/g, '');
+            const longitud = tipo.value === 'RUC' ? 11 : 8;
+            if (documento.value.length === longitud) {
+                consultarDocumentoExpress();
+            } else {
+                estadoConsulta.textContent = '';
+            }
+        });
         form.addEventListener('reset', () => setTimeout(actualizarDocumento, 0));
         actualizarDocumento();
     })();

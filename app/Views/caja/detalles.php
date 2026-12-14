@@ -187,8 +187,8 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
                                 value="<?= esc(old('observacion', ''), 'attr') ?>">
                         </div>
                         <div class="col-md-4">
-                            <button class="btn <?= $puedeCerrarAdmin ? 'btn-warning fw-bold' : 'btn-primary fw-semibold' ?> w-100"
-                                onclick="return confirm('¿Confirmas cerrar la caja? No podrás registrar más cobros en esta apertura.');">
+                            <button type="submit" class="btn <?= $puedeCerrarAdmin ? 'btn-warning fw-bold' : 'btn-primary fw-semibold' ?> w-100"
+                                data-confirmacion-global="¿Confirmas cerrar la caja? No podrás registrar más cobros en esta apertura.">
                                 <i class="bi bi-lock-fill me-1"></i>
                                 <?= $puedeCerrarAdmin ? 'Cerrar caja administrativamente' : 'Cerrar caja y guardar arqueo' ?>
                             </button>

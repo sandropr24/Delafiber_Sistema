@@ -22,21 +22,26 @@
                         <label class="form-label small fw-bold text-secondary text-uppercase">
                             Documento<span class="text-danger">*</span>
                         </label>
-                        <input type="text"
-                            name="documento"
-                            value="<?= old('documento') ?>"
-                            class="form-control"
-                            inputmode="numeric"
-                            minlength="8"
-                            maxlength="8"
-                            pattern="[0-9]{8}"
-                            title="Ingrese exactamente 8 dígitos para DNI."
-                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                            required>
+                        <div class="input-group">
+                            <input type="text"
+                                name="documento"
+                                value="<?= old('documento') ?>"
+                                class="form-control"
+                                inputmode="numeric"
+                                minlength="8"
+                                maxlength="8"
+                                pattern="[0-9]{8}"
+                                title="Ingrese exactamente 8 dígitos para DNI."
+                                required>
+                            <button type="button" class="btn btn-outline-primary" id="btnConsultarDocExpress" title="Consultar RENIEC / SUNAT">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+                        <small id="estadoConsultaExpress" class="text-muted d-block mt-1"></small>
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-bold text-secondary text-uppercase">Nombre o Razón Social <span class="text-danger">*</span></label>
-                        <input type="text" name="nombre" class="form-control" minlength="2" maxlength="100" pattern="[^0-9]+" title="El nombre no debe contener números." required>
+                        <input type="text" name="nombre" class="form-control" minlength="2" maxlength="150" pattern="[^0-9]+" title="El nombre no debe contener números." required>
                     </div>
                     <div class="mb-0">
                         <label class="form-label small fw-bold text-secondary text-uppercase">Teléfono / Celular</label>

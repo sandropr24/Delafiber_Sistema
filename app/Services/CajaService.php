@@ -157,11 +157,12 @@ class CajaService
     public function movimientos(int $apertura): array
     {
         return $this->db->table('movimientos_caja m')
-            ->select('m.*, tp.tipopago, u.nombreusuario, r.idreembolso, ac.idventa')
+            ->select('m.*, tp.tipopago, u.nombreusuario, r.idreembolso, COALESCE(ac.idventa, dv.idventa) AS idventa', false)
             ->join('tipospago tp', 'tp.idtipopago = m.idtipopago')
             ->join('usuarios u', 'u.idusuario = m.idusuario')
             ->join('reembolsos_venta r', 'r.idmovimientocaja = m.idmovimientocaja', 'left')
             ->join('anulaciones_comerciales ac', 'ac.idanulacion = r.idanulacion', 'left')
+            ->join('devoluciones dv', 'dv.iddevolucion = r.iddevolucion', 'left')
             ->where('m.idapertura', $apertura)->orderBy('m.idmovimientocaja')->get()->getResultArray();
     }
 
@@ -227,26 +228,42 @@ class CajaService
 
     public function reembolsar(int $anulacion, int $pago, int $apertura, int|float|string|null $monto, string $referencia, int $usuario, string $token): int
     {
+        return $this->ejecutarReembolso('idanulacion', $anulacion, $pago, $apertura, $monto, $referencia, $usuario, $token);
+    }
+
+    public function reembolsarDevolucion(int $devolucion, int $pago, int $apertura, int|float|string|null $monto, string $referencia, int $usuario, string $token): int
+    {
+        return $this->ejecutarReembolso('iddevolucion', $devolucion, $pago, $apertura, $monto, $referencia, $usuario, $token);
+    }
+
+    private function ejecutarReembolso(string $campoOrigen, int $idOrigen, int $pago, int $apertura, int|float|string|null $monto, string $referencia, int $usuario, string $token): int
+    {
         $token = $this->validarToken($token);
         $referencia = trim($referencia);
         if (mb_strlen($referencia) > 50) throw new InvalidArgumentException('La referencia admite hasta 50 caracteres.');
         $centimos = CobroVenta::centimos($monto);
         if ($centimos <= 0) throw new InvalidArgumentException('El reembolso debe ser positivo.');
 
-        return $this->transaccion(function () use ($anulacion, $pago, $apertura, $centimos, $referencia, $usuario, $token) {
+        return $this->transaccion(function () use ($campoOrigen, $idOrigen, $pago, $apertura, $centimos, $referencia, $usuario, $token) {
             $this->administrador($usuario);
             $existente = $this->db->query($this->lock('SELECT * FROM reembolsos_venta WHERE token_operacion = ?'), [$token])->getRowArray();
             if ($existente) {
-                if ((int) $existente['idanulacion'] !== $anulacion || (int) $existente['idusuario'] !== $usuario) {
+                if ((int) ($existente[$campoOrigen] ?? 0) !== $idOrigen || (int) $existente['idusuario'] !== $usuario) {
                     throw new InvalidArgumentException('El formulario ya fue utilizado para otra operación.');
                 }
                 return (int) $existente['idreembolso'];
             }
-            $acta = $this->db->query($this->lock('SELECT ac.*, v.idlocal FROM anulaciones_comerciales ac JOIN ventas v ON v.idventa = ac.idventa WHERE ac.idanulacion = ?'), [$anulacion])->getRowArray();
-            if (!$acta || $acta['estado_reembolso'] === 'NO_APLICA') throw new InvalidArgumentException('La anulación no tiene un reembolso pendiente.');
+            $esDevolucion = $campoOrigen === 'iddevolucion';
+            $sqlActa = $esDevolucion
+                ? 'SELECT d.*, v.idlocal FROM devoluciones d JOIN ventas v ON v.idventa = d.idventa WHERE d.iddevolucion = ?'
+                : 'SELECT ac.*, v.idlocal FROM anulaciones_comerciales ac JOIN ventas v ON v.idventa = ac.idventa WHERE ac.idanulacion = ?';
+            $acta = $this->db->query($this->lock($sqlActa), [$idOrigen])->getRowArray();
+            if (!$acta || $acta['estado_reembolso'] === 'NO_APLICA') {
+                throw new InvalidArgumentException($esDevolucion ? 'La devolución no tiene un reembolso pendiente.' : 'La anulación no tiene un reembolso pendiente.');
+            }
             $aperturaActual = $this->bloquearCobro($apertura, (int) $acta['idlocal'], $usuario);
             $cobro = $this->db->query($this->lock('SELECT p.*, tp.tipopago FROM pagoventa p JOIN tipospago tp ON tp.idtipopago = p.idtipopago WHERE p.idpagoventa = ?'), [$pago])->getRowArray();
-            if (!$cobro || (int) $cobro['idventa'] !== (int) $acta['idventa']) throw new InvalidArgumentException('Selecciona un pago de la venta anulada.');
+            if (!$cobro || (int) $cobro['idventa'] !== (int) $acta['idventa']) throw new InvalidArgumentException('Selecciona un pago de la venta.');
             if (!CobroVenta::esEfectivo($cobro['tipopago']) && $referencia === '') throw new InvalidArgumentException('Indica la referencia del reembolso electrónico.');
             $anteriores = $this->db->query($this->lock('SELECT monto FROM reembolsos_venta WHERE idpagoventa = ? ORDER BY idreembolso'), [$pago])->getResultArray();
             $devuelto = 0;
@@ -260,6 +277,7 @@ class CajaService
             ArqueoCaja::calcular($metodos, $pagosApertura, $aperturaActual['montoinicial'], $movimientos);
 
             $ahora = date('Y-m-d H:i:s');
+            $etiqueta = $esDevolucion ? 'Reembolso de devolución venta #' : 'Reembolso de venta anulada #';
             if (!$this->db->table('movimientos_caja')->insert([
                 'idapertura' => $apertura,
                 'idtipopago' => (int) $cobro['idtipopago'],
@@ -267,13 +285,14 @@ class CajaService
                 'tipo' => 'EGRESO',
                 'concepto' => 'REEMBOLSO',
                 'monto' => number_format($centimos / 100, 2, '.', ''),
-                'descripcion' => 'Reembolso de venta anulada #' . (int) $acta['idventa'],
+                'descripcion' => $etiqueta . (int) $acta['idventa'],
                 'fecha' => $ahora,
                 'token_operacion' => $token,
             ])) throw new RuntimeException('No se pudo registrar la salida de caja.');
             $movimiento = (int) $this->db->insertID();
             if (!$this->db->table('reembolsos_venta')->insert([
-                'idanulacion' => $anulacion,
+                'idanulacion' => $esDevolucion ? null : $idOrigen,
+                'iddevolucion' => $esDevolucion ? $idOrigen : null,
                 'idpagoventa' => $pago,
                 'idmovimientocaja' => $movimiento,
                 'idusuario' => $usuario,
@@ -283,10 +302,14 @@ class CajaService
                 'token_operacion' => $token,
             ])) throw new RuntimeException('No se pudo registrar el reembolso.');
             $id = (int) $this->db->insertID();
-            $total = $this->db->table('reembolsos_venta')->selectSum('monto', 'total')->where('idanulacion', $anulacion)->get()->getRow('total') ?? '0.00';
-            $pendiente = CobroVenta::centimos($acta['monto_pagado']) - CobroVenta::centimos($total);
-            if ($pendiente < 0) throw new RuntimeException('Los reembolsos superan el monto pagado de la anulación.');
-            if (!$this->db->table('anulaciones_comerciales')->where('idanulacion', $anulacion)->update([
+            $total = $this->db->table('reembolsos_venta')->selectSum('monto', 'total')->where($campoOrigen, $idOrigen)->get()->getRow('total') ?? '0.00';
+            $baseReembolso = $esDevolucion
+                ? (CobroVenta::centimos($acta['monto_pendiente_reembolso']) + CobroVenta::centimos((string) $total) - $centimos)
+                : CobroVenta::centimos($acta['monto_pagado']);
+            $pendiente = $baseReembolso - CobroVenta::centimos($total);
+            if ($pendiente < 0) throw new RuntimeException('Los reembolsos superan el monto pendiente.');
+            $tabla = $esDevolucion ? 'devoluciones' : 'anulaciones_comerciales';
+            if (!$this->db->table($tabla)->where($campoOrigen, $idOrigen)->update([
                 'monto_pendiente_reembolso' => number_format($pendiente / 100, 2, '.', ''),
                 'estado_reembolso' => $pendiente === 0 ? 'COMPLETADO' : 'PENDIENTE',
             ])) throw new RuntimeException('No se pudo actualizar el saldo del reembolso.');
@@ -306,11 +329,13 @@ class CajaService
             $pagos = $this->db->query($this->lock('SELECT idtipopago, monto FROM pagoventa WHERE idapertura = ? ORDER BY idpagoventa'), [$apertura])->getResultArray();
             $movimientos = $this->db->query($this->lock('SELECT idtipopago, tipo, monto FROM movimientos_caja WHERE idapertura = ? ORDER BY idmovimientocaja'), [$apertura])->getResultArray();
             $esperados = ArqueoCaja::calcular($metodos, $pagos, $fila['montoinicial'], $movimientos);
-            foreach (ArqueoCaja::cierre($esperados, $contados, $observacion) as $detalle) {
+            $detalles = ArqueoCaja::cierre($esperados, $contados, $observacion);
+            foreach ($detalles as $detalle) {
                 if (!$this->db->table('cierrecaja_detalle')->insert(['idapertura' => $apertura] + $detalle)) {
                     throw new RuntimeException('No se pudo guardar el arqueo.');
                 }
             }
+            $this->notificarDescuadre($apertura, $usuario, $detalles);
             if (!$this->db->table('aperturacaja')->where('idapertura', $apertura)->where('estado', 'ABIERTA')->update([
                 'estado' => 'CERRADA',
                 'fechacierre' => date('Y-m-d H:i:s'),
@@ -334,9 +359,11 @@ class CajaService
             $pagos = $this->db->query($this->lock('SELECT idtipopago, monto FROM pagoventa WHERE idapertura = ? ORDER BY idpagoventa'), [$apertura])->getResultArray();
             $movimientos = $this->db->query($this->lock('SELECT idtipopago, tipo, monto FROM movimientos_caja WHERE idapertura = ? ORDER BY idmovimientocaja'), [$apertura])->getResultArray();
             $observacionArqueo = mb_substr($observacion, 0, 150);
-            foreach (ArqueoCaja::cierre(ArqueoCaja::calcular($metodos, $pagos, $fila['montoinicial'], $movimientos), $contados, $observacionArqueo) as $detalle) {
+            $detalles = ArqueoCaja::cierre(ArqueoCaja::calcular($metodos, $pagos, $fila['montoinicial'], $movimientos), $contados, $observacionArqueo);
+            foreach ($detalles as $detalle) {
                 if (!$this->db->table('cierrecaja_detalle')->insert(['idapertura' => $apertura] + $detalle)) throw new RuntimeException('No se pudo guardar el arqueo administrativo.');
             }
+            $this->notificarDescuadre($apertura, $usuario, $detalles);
             $ahora = date('Y-m-d H:i:s');
             if (!$this->db->table('aperturacaja')->where('idapertura', $apertura)->where('estado', 'ABIERTA')->update([
                 'estado' => 'CERRADA',
@@ -350,6 +377,24 @@ class CajaService
                 'observacion' => $observacion,
             ])) throw new RuntimeException('No se pudo guardar la trazabilidad del cierre administrativo.');
         });
+    }
+
+    private function notificarDescuadre(int $apertura, int $usuario, array $detalles): void
+    {
+        $diferencias = array_filter($detalles, static fn(array $detalle) =>
+            CobroVenta::centimos($detalle['montocontado']) !== CobroVenta::centimos($detalle['montoesperado'])
+        );
+        if (!$diferencias) {
+            return;
+        }
+
+        (new NotificationService($this->db))->notificarAdministradores(
+            'cierre-caja-desigual:' . $apertura,
+            NotificationService::TYPE_CASH_DISCREPANCY,
+            'Cierre de caja con descuadre',
+            'La apertura #' . $apertura . ' cerró con diferencias en ' . count($diferencias) . ' medio(s) de pago.',
+            'admin/caja/detalles/' . $apertura
+        );
     }
 
     public function crearCaja(int $local, string $nombre, int $usuario): void

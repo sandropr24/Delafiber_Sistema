@@ -111,7 +111,7 @@
                                             <a href="<?= base_url('admin/proveedores/eliminar/' . $prov['idproveedor']) ?>"
                                                 class="btn btn-sm btn-light border text-danger hover-danger shadow-sm rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                                                 style="width: 32px; height: 32px;"
-                                                onclick="return confirm('¿Estás seguro de eliminar este proveedor?')"
+                                                data-confirmacion-global="¿Estás seguro de eliminar este proveedor?"
                                                 data-bs-toggle="tooltip"
                                                 title="Eliminar proveedor">
                                                 <i class="bi bi-trash3"></i>

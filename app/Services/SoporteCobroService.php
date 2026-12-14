@@ -44,17 +44,21 @@ class SoporteCobroService
             $normalizado = CobroVenta::normalizar($pago, $metodo);
             $normalizado += ['idtipopago' => (int) $pago['idtipopago'], 'idcuenta' => null, 'archivo' => null];
             if (!CobroVenta::esEfectivo($metodo)) {
-                if (!is_scalar($pago['idcuenta'] ?? null) || !ctype_digit((string) $pago['idcuenta'])) {
-                    throw new InvalidArgumentException('Selecciona la cuenta destino de cada pago electrónico.');
-                }
-                $cuenta = $cuentas[(int) $pago['idcuenta']] ?? null;
-                if (!$cuenta || (int) $cuenta['estado'] !== 1 || $cuenta['moneda'] !== 'PEN') {
-                    throw new InvalidArgumentException('La cuenta destino debe estar activa y en soles (PEN).');
+                $esBilletera = stripos((string) $metodo, 'yape') !== false || stripos((string) $metodo, 'plin') !== false;
+                $tieneCuenta = is_scalar($pago['idcuenta'] ?? null) && trim((string) $pago['idcuenta']) !== '';
+                if (!$esBilletera || $tieneCuenta) {
+                    if (!$tieneCuenta || !ctype_digit((string) $pago['idcuenta'])) {
+                        throw new InvalidArgumentException('Selecciona la cuenta destino de cada pago electrónico.');
+                    }
+                    $cuenta = $cuentas[(int) $pago['idcuenta']] ?? null;
+                    if (!$cuenta || (int) $cuenta['estado'] !== 1 || $cuenta['moneda'] !== 'PEN') {
+                        throw new InvalidArgumentException('La cuenta destino debe estar activa y en soles (PEN).');
+                    }
+                    $normalizado['idcuenta'] = (int) $cuenta['idcuenta'];
                 }
                 $archivo = $archivos[$indice] ?? null;
                 if (!$archivo instanceof UploadedFile) throw new InvalidArgumentException('Adjunta el voucher de cada pago electrónico.');
                 $this->vouchers->validar($archivo);
-                $normalizado['idcuenta'] = (int) $cuenta['idcuenta'];
                 $normalizado['archivo'] = $archivo;
             }
             $suma += CobroVenta::centimos($normalizado['monto']);

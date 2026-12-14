@@ -20,8 +20,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let formularioModificado = false;
   form?.addEventListener("input", () => { formularioModificado = true; });
   const tipoAtencion = document.getElementById("tipoAtencion");
-  tipoAtencion?.addEventListener("change", () => {
-    if (formularioModificado && !window.confirm("Cambiar el tipo descartará los datos ingresados. ¿Deseas continuar?")) {
+  tipoAtencion?.addEventListener("change", async () => {
+    if (formularioModificado && !(await window.AppDialogs.confirm("Cambiar el tipo descartará los datos ingresados. ¿Deseas continuar?"))) {
       tipoAtencion.value = document.querySelector('[name="tipo_atencion"]')?.value || "INDEPENDIENTE";
       return;
     }
@@ -29,8 +29,8 @@ document.addEventListener("DOMContentLoaded", () => {
     destino.searchParams.set("tipo", tipoAtencion.value === "VENTA" ? "VENTA" : "INDEPENDIENTE");
     window.location.href = destino.href;
   });
-  ventaOrigen?.addEventListener("change", () => {
-    if (formularioModificado && !window.confirm("Cambiar el origen descartará los datos ingresados. ¿Deseas continuar?")) {
+  ventaOrigen?.addEventListener("change", async () => {
+    if (formularioModificado && !(await window.AppDialogs.confirm("Cambiar el origen descartará los datos ingresados. ¿Deseas continuar?"))) {
       ventaOrigen.value = ventaOrigen.dataset.valorInicial || "";
       return;
     }

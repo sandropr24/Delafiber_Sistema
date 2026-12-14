@@ -42,18 +42,12 @@ export const alertar = (title, text) => {
 };
 
 export const alertarCliente = (title, text) => {
-    if (window.Swal) {
-        return Swal.fire({
-            icon: "error",
-            title,
-            text,
-            confirmButtonText: "Entendido",
-            returnFocus: true,
-            didClose: () => $("formClienteExpress").elements.documento.focus(),
-        });
-    }
-
-    window.alert(`${title}: ${text}`);
+    return window.AppDialogs.alert(text, {
+        icon: "error",
+        title,
+        confirmButtonText: "Entendido",
+        didClose: () => $("formClienteExpress").elements.documento.focus(),
+    });
 };
 
 export const admiteDecimal = (opcion) =>

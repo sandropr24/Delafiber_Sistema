@@ -87,6 +87,7 @@ final class TiendaIdentidadTest extends CIUnitTestCase
         $titular = ['idpersona' => 7, 'numerodoc' => '00000001', 'nombres' => 'Titular'];
         [$db, $estado] = $this->memoryDatabase([
             'personas' => [$titular], 'pedido' => [], 'pedido_web' => [], 'detpedido' => [], 'historial_pedido' => [],
+            'usuarios' => [], 'roles' => [], 'usuario_local' => [],
             'productos' => [['idproducto' => 1, 'tipo' => 'PRODUCTO', 'nombre' => 'Equipo', 'precioventa' => '10.00', 'imagen' => null, 'controlaserie' => 0, 'unidad' => 'UND', 'estado' => 1]],
             'locales' => [['idlocal' => 1]], 'estadopedido' => [['idestado' => 1, 'codigo' => 'PENDIENTE']],
         ]);

@@ -13,6 +13,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.js" integrity="sha384-ueC9FHE/gdG6Xjlev9kT8QDLO/Yskgm0nfhNXN+N1odFWNO4nxt2I0gz5PsbkJs2" crossorigin="anonymous"></script>
 
+    <script src="<?= base_url('js/dialogos.js') ?>?v=<?= filemtime(FCPATH . 'js/dialogos.js') ?>"></script>
     <?= $this->renderSection('styles') ?>
     <link href="<?= base_url('css/interfaz.css') ?>?v=<?= filemtime(FCPATH . 'css/interfaz.css') ?>" rel="stylesheet">
 </head>
@@ -24,9 +25,7 @@
     $userEmail = session()->get('email') ?? 'Sin email';
     $userId = (int) session()->get('idusuario');
     $puedeVerServicios = (new \App\Services\PermissionService())->can($userId, 'servicios.ver');
-    $resumenNotificaciones = $userId > 0
-        ? (new \App\Services\NotificationService())->resumen($userId)
-        : ['notificaciones' => [], 'no_leidas' => 0];
+    $resumenNotificaciones = ['notificaciones' => [], 'no_leidas' => 0];
     ?>
 
     <div class="d-flex">
@@ -158,6 +157,9 @@
                                 <div class="dropdown-header d-flex justify-content-between align-items-center">
                                     <span>Notificaciones</span>
                                     <span class="small text-muted">Recientes</span>
+                                </div>
+                                <div id="notificationError" class="alert alert-warning small d-none mb-2" role="status" aria-live="polite">
+                                    No se pudieron actualizar las notificaciones.
                                 </div>
                                 <div id="notificationList" class="px-1" style="max-height: 65vh; overflow-y: auto;">
                                     <?= view('partials/notificaciones', $resumenNotificaciones) ?>

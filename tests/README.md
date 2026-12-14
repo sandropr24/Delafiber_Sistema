@@ -1,5 +1,16 @@
 # Pruebas de regresión
 
+## Notificaciones internas
+
+```bash
+php vendor/bin/phpunit tests/integration/NotificationServiceTest.php tests/integration/StockTransferServiceTest.php tests/integration/TiendaServicesTest.php tests/unit/CajaServiceTest.php tests/unit/GarantiaServiceTest.php tests/integration/GarantiaDatabaseTest.php --no-coverage --no-logging --do-not-cache-result
+```
+
+La prueba aislada verifica que los recordatorios diarios sean idempotentes,
+respeten el plazo de tres días, omitan cotizaciones vencidas y operaciones
+cerradas, y asignen los avisos operativos o administrativos a sus destinatarios.
+No conecta con la base de datos de trabajo.
+
 ## Agregar al carrito sin recargar
 
 ```bash

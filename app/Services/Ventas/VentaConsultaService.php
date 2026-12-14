@@ -138,18 +138,61 @@ final class VentaConsultaService
         $venta = model(VentaModel::class)->select('ventas.*, IF(personas.tipopersona = "NATURAL", TRIM(CONCAT(COALESCE(personas.nombres, ""), " ", COALESCE(personas.apellidos, ""))), COALESCE(personas.razonsocial, "")) as cliente, personas.numerodoc, locales.nombrelocal as local')
             ->join('personas', 'personas.idpersona = ventas.idcliente', 'left')->join('locales', 'locales.idlocal = ventas.idlocal', 'left')->where('ventas.idventa', $idventa)->first();
         if (!$venta) return null;
-        $detalles = model(DetVentaModel::class)->select('detventa.*, productos.nombre as producto')->join('productos', 'productos.idproducto = detventa.idproducto', 'left')->where('detventa.idventa', $idventa)->findAll();
+        $detalles = model(DetVentaModel::class)->select('detventa.*, productos.nombre as producto, productos.controlaserie, productos.controlastock, productos.tipo')->join('productos', 'productos.idproducto = detventa.idproducto', 'left')->where('detventa.idventa', $idventa)->findAll();
         $pagos = model(PagoVentaModel::class)->select('pagoventa.*, tipospago.tipopago, cb.banco, cb.numerocuenta')->join('tipospago', 'tipospago.idtipopago = pagoventa.idtipopago', 'left')->join('cuentasbancarias cb', 'cb.idcuenta = pagoventa.idcuenta', 'left')->where('pagoventa.idventa', $idventa)->findAll();
         $entrega = $this->db->table('entregas')->select('identrega, estado, tipoentrega, fechaencamino, idtecnico, cobrocontraentrega')->where('idventa', $idventa)->get()->getRowArray();
         $solicitudes = $this->db->table('solicitudes_anulacion s')->select('s.*, CONCAT(COALESCE(p.nombres, ""), " ", COALESCE(p.apellidos, "")) AS solicitante')->join('usuarios u', 'u.idusuario = s.idsolicitante')->join('personas p', 'p.idpersona = u.idpersona')->where('s.idventa', $idventa)->orderBy('s.idsolicitud', 'DESC')->get()->getResultArray();
         $anulacion = $this->db->table('anulaciones_comerciales')->where('idventa', $idventa)->get()->getRowArray();
         $reembolsos = $anulacion ? $this->db->table('reembolsos_venta r')->select('r.*, tp.tipopago, u.nombreusuario')->join('pagoventa pv', 'pv.idpagoventa = r.idpagoventa')->join('tipospago tp', 'tp.idtipopago = pv.idtipopago')->join('usuarios u', 'u.idusuario = r.idusuario')->where('r.idanulacion', (int) $anulacion['idanulacion'])->orderBy('r.idreembolso')->get()->getResultArray() : [];
+        $devoluciones = $this->db->table('devoluciones dv')->select('dv.*, u.nombreusuario')->join('usuarios u', 'u.idusuario = dv.idusuario', 'left')->where('dv.idventa', $idventa)->orderBy('dv.iddevolucion', 'DESC')->get()->getResultArray();
+        $devueltoPorDetalle = [];
+        if ($devoluciones) {
+            $idsDevoluciones = array_map(static fn($d) => (int) $d['iddevolucion'], $devoluciones);
+            $detDevs = $this->db->table('detdevolucion dd')->select('dd.*, p.nombre AS producto')->join('productos p', 'p.idproducto = dd.idproducto', 'left')->whereIn('dd.iddevolucion', $idsDevoluciones)->orderBy('dd.iddetdevolucion', 'ASC')->get()->getResultArray();
+            $porDev = [];
+            foreach ($detDevs as $dd) $porDev[(int) $dd['iddevolucion']][] = $dd;
+            $reembolsosDev = $this->db->table('reembolsos_venta r')
+                ->select('r.*, tp.tipopago, u.nombreusuario')
+                ->join('pagoventa pv', 'pv.idpagoventa = r.idpagoventa')
+                ->join('tipospago tp', 'tp.idtipopago = pv.idtipopago')
+                ->join('usuarios u', 'u.idusuario = r.idusuario')
+                ->whereIn('r.iddevolucion', $idsDevoluciones)
+                ->orderBy('r.idreembolso', 'ASC')
+                ->get()->getResultArray();
+            $reembolsosPorDev = [];
+            foreach ($reembolsosDev as $reembolso) $reembolsosPorDev[(int) $reembolso['iddevolucion']][] = $reembolso;
+            foreach ($devoluciones as &$dv) {
+                $dv['items'] = $porDev[(int) $dv['iddevolucion']] ?? [];
+                $dv['reembolsos'] = $reembolsosPorDev[(int) $dv['iddevolucion']] ?? [];
+                if (($dv['estado'] ?? '') === 'EJECUTADA') {
+                    foreach ($dv['items'] as $dd) {
+                        $idDet = (int) $dd['iddetventa'];
+                        $devueltoPorDetalle[$idDet] = ['cantidad' => ($devueltoPorDetalle[$idDet]['cantidad'] ?? 0.0) + (float) $dd['cantidad'], 'total' => ($devueltoPorDetalle[$idDet]['total'] ?? 0.0) + (float) $dd['total']];
+                    }
+                }
+            }
+            unset($dv);
+        }
+        $seriesPorDetalle = [];
+        $idsDetVenta = array_values(array_filter(array_map(static fn($d) => (int) ($d['iddetventa'] ?? 0), $detalles)));
+        if ($idsDetVenta) {
+            foreach ($this->db->table('series')->select('idserie, iddetventa, idproducto, numeroserie, estado')->whereIn('iddetventa', $idsDetVenta)->where('estado', 'VENDIDO')->orderBy('idserie', 'ASC')->get()->getResultArray() as $sr) {
+                $seriesPorDetalle[(int) $sr['iddetventa']][] = $sr;
+            }
+        }
+        $prevDevTotal = array_reduce($devoluciones, static fn(float $c, array $d): float => $c + (($d['estado'] ?? '') === 'EJECUTADA' ? (float) $d['total'] : 0.0), 0.0);
+        $pagosTotal = array_reduce($pagos, static fn(float $c, array $p): float => $c + (float) ($p['monto'] ?? 0), 0.0);
+        $reembolsadoDevPrev = (float) ($this->db->table('reembolsos_venta rv')->selectSum('rv.monto', 'total')->join('devoluciones dv', 'dv.iddevolucion = rv.iddevolucion')->where('dv.idventa', $idventa)->get()->getRow('total') ?? 0);
+        $pagadoNetoDevolucion = max(0.0, round($pagosTotal - $reembolsadoDevPrev, 2));
+        $saldoPendienteDevolucion = max(0.0, round(max(0.0, round((float) ($venta['total'] ?? 0) - $prevDevTotal, 2)) - $pagadoNetoDevolucion, 2));
         $solicitudActiva = null;
         foreach ($solicitudes as $solicitud) if (in_array($solicitud['estado'], ['PENDIENTE', 'AUTORIZADA'], true)) { $solicitudActiva = $solicitud; break; }
         $caja = new CajaService($this->db);
         return [
             'titulo' => 'Detalle de Venta N° ' . $idventa, 'venta' => $venta, 'detalles' => $detalles, 'pagos' => $pagos, 'entregaComercial' => $entrega,
             'anulacionComercial' => $anulacion, 'reembolsos' => $reembolsos, 'aperturasReembolso' => session()->get('rol') === 'Administrador' ? $caja->aperturasPropias((int) session()->get('idusuario')) : [],
+            'devoluciones' => $devoluciones, 'devueltoPorDetalle' => $devueltoPorDetalle, 'seriesPorDetalle' => $seriesPorDetalle,
+            'pagadoNetoDevolucion' => $pagadoNetoDevolucion, 'saldoPendienteDevolucion' => $saldoPendienteDevolucion,
             'solicitudesAnulacion' => $solicitudes, 'solicitudActiva' => $solicitudActiva, 'puedeSolicitar' => in_array(session()->get('rol'), ['Administrador', 'Vendedor'], true), 'puedeAutorizar' => session()->get('rol') === 'Administrador',
             'saldoCobro' => (new CobroPosteriorService($this->db))->saldo($idventa)['saldo'], 'aperturasCobro' => $caja->aperturasPropias((int) session()->get('idusuario')),
             'mediosCobro' => $this->db->table('tipospago')->where('estado', 1)->orderBy('idtipopago')->get()->getResultArray(), 'cuentasCobro' => $this->db->table('cuentasbancarias')->where('estado', 1)->where('moneda', 'PEN')->orderBy('banco, numerocuenta')->get()->getResultArray(),

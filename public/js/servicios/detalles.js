@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const boton = evento.submitter || ultimoBoton;
             const estado = boton?.value || '';
             if (!boton && form.querySelector('button[name="estado"]')) {
-                alert('Selecciona la operación que deseas realizar.');
+                await window.AppDialogs.alert('Selecciona la operación que deseas realizar.');
                 return;
             }
             const texto = form.dataset.confirmacion || '¿Confirmar esta operación?';
@@ -37,35 +37,36 @@ document.addEventListener('DOMContentLoaded', () => {
                 const desde = new Date(inicio.value);
                 const hasta = new Date(fin.value);
                 if (!Number.isFinite(desde.getTime())) {
-                    alert('Indica una fecha de inicio válida. El servidor verificará el horario.');
+                    await window.AppDialogs.alert('Indica una fecha de inicio válida. El servidor verificará el horario.');
                     inicio.focus();
                     return;
                 }
                 if (!Number.isFinite(hasta.getTime()) || hasta.getTime() <= desde.getTime()) {
-                    alert('La hora de término debe ser posterior a la de inicio.');
+                    await window.AppDialogs.alert('La hora de término debe ser posterior a la de inicio.');
                     fin.focus();
                     return;
                 }
             }
 
             if (estado === 'CANCELADO' && nota.length < 5) {
-                alert('Escribe al menos 5 caracteres para justificar esta operación.');
+                await window.AppDialogs.alert('Escribe al menos 5 caracteres para justificar esta operación.');
                 return;
             }
             if (estado === 'EN_PROCESO' && form.dataset.anticipado === 'si' && nota.length < 10) {
-                alert('Para iniciar anticipadamente escribe una observación de al menos 10 caracteres.');
+                await window.AppDialogs.alert('Para iniciar anticipadamente escribe una observación de al menos 10 caracteres.');
                 form.querySelector('[name="observacion"]')?.focus();
                 return;
             }
             if (estado === 'FINALIZADO' && resultado.length < 5) {
-                alert('Describe el resultado técnico con al menos 5 caracteres.');
+                await window.AppDialogs.alert('Describe el resultado técnico con al menos 5 caracteres.');
                 return;
             }
-            let confirmado;
-            if (typeof Swal !== 'undefined') {
-                const r = await Swal.fire({ title: 'Confirmar operación', text: mensaje, icon: 'question', showCancelButton: true, confirmButtonText: 'Confirmar', cancelButtonText: 'Volver', confirmButtonColor: '#35035b' });
-                confirmado = r.isConfirmed;
-            } else confirmado = window.confirm(mensaje);
+            const confirmado = await window.AppDialogs.confirm(mensaje, {
+                title: 'Confirmar operación',
+                confirmButtonText: 'Confirmar',
+                cancelButtonText: 'Volver',
+                confirmButtonColor: '#35035b',
+            });
             if (!confirmado) return;
             form.dataset.enviando = 'si';
             if (boton?.name === 'estado') {
@@ -124,22 +125,20 @@ if (material && cantidad && informacion && consumo) {
         }, 250);
     });
     buscarMaterial?.addEventListener('change', mostrarStock);
-    consumo.addEventListener('submit', evento => {
+    consumo.addEventListener('submit', async evento => {
         if (consumo.dataset.enviando === 'si') { evento.preventDefault(); return; }
+        evento.preventDefault();
         const elegido = encontrados.get(buscarMaterial?.value || '');
         // Un material recuperado con old() se vuelve a validar en el servidor.
         const disponible = elegido ? Number(elegido.disponible) : Infinity;
         const solicitado = Number(cantidad.value);
         if (!material.value || !Number.isFinite(solicitado) || solicitado <= 0 || solicitado > disponible) {
-            evento.preventDefault();
-            alert('La cantidad debe ser mayor que cero y no superar el stock disponible.');
+            await window.AppDialogs.alert('La cantidad debe ser mayor que cero y no superar el stock disponible.');
             return;
         }
-        if (!window.confirm('¿Confirmas la salida física de este material del Kardex?')) {
-            evento.preventDefault();
-            return;
-        }
+        if (!(await window.AppDialogs.confirm('¿Confirmas la salida física de este material del Kardex?'))) return;
         consumo.dataset.enviando = 'si';
         consumo.querySelector('button[type="submit"]')?.setAttribute('disabled', 'disabled');
+        HTMLFormElement.prototype.submit.call(consumo);
     });
 }

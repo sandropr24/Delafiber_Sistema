@@ -64,13 +64,13 @@ document.addEventListener("DOMContentLoaded", function () {
             inputDireccion.value = data.direccion || "";
           } else {
             inputRazon.value = "";
-            alert(data.message || "No se encontraron datos para este RUC.");
+            void window.AppDialogs.alert(data.message || "No se encontraron datos para este RUC.");
           }
         })
         .catch(() => {
           inputRazon.readOnly = false;
           inputRazon.value = "";
-          alert("Error de conexión al consultar el RUC.");
+          void window.AppDialogs.alert("Error de conexión al consultar el RUC.");
         });
     }
   });

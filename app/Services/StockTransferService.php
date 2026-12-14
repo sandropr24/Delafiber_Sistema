@@ -316,7 +316,7 @@ final class StockTransferService
                 throw new RuntimeException('No se pudo confirmar la recepción de la transferencia.');
             }
 
-            $notificaciones->marcarTransferenciaRecibida($idTransferencia);
+            $notificaciones->marcarTransferenciaRecibida($idTransferencia, $idUsuario);
             $notificaciones->crear(
                 (int) $transferencia['idusuario'],
                 NotificationService::TYPE_TRANSFER_RECEIVED,

@@ -499,6 +499,13 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('No se pudo guardar el acta de anulación.');
             }
 
+            (new \App\Services\NotificationService($db))->notificarAdministradores(
+                'venta-anulada:' . $idVenta,
+                \App\Services\NotificationService::TYPE_SALE_VOIDED,
+                'Venta anulada',
+                'La venta #' . $idVenta . ' fue anulada. Reembolso pendiente: S/ ' . number_format($pagado, 2) . '.',
+                'admin/ventas/detalles/' . $idVenta
+            );
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Error al confirmar la transacción de anulación.');
             }

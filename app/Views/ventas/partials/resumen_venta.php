@@ -29,21 +29,6 @@
                             </div>
                         </div>
                         <div class="ventas-separador mb-2"></div>
-                        <dl class="ventas-resumen-datos">
-                            <div>
-                                <dt>Cliente</dt>
-                                <dd id="resumenClienteVenta">Sin seleccionar</dd>
-                            </div>
-                            <div>
-                                <dt>Local / sucursal</dt>
-                                <dd id="resumenLocalVenta">Sin seleccionar</dd>
-                            </div>
-                            <div>
-                                <dt>Entrega</dt>
-                                <dd id="resumenEntregaVenta">Recojo en tienda</dd>
-                            </div>
-                        </dl>
-                        <div class="ventas-separador"></div>
                         <div class="d-flex justify-content-between align-items-center mb-3 small">
                             <span class="text-secondary">Detalle</span><span id="contadorArticulos" class="ventas-etiqueta">0 artículos</span>
                         </div>

@@ -25,6 +25,7 @@ final class CajaDatabaseTest extends CIUnitTestCase
             'CREATE TABLE cajas (idcaja INTEGER PRIMARY KEY AUTOINCREMENT, idlocal INTEGER REFERENCES locales(idlocal), nombre TEXT, estado INTEGER DEFAULT 1, UNIQUE (idlocal, nombre))',
             "CREATE TABLE aperturacaja (idapertura INTEGER PRIMARY KEY AUTOINCREMENT, idcaja INTEGER REFERENCES cajas(idcaja), idusuario INTEGER REFERENCES usuarios(idusuario), fechaapertura TEXT, montoinicial DECIMAL(10,2), fechacierre TEXT, estado TEXT DEFAULT 'ABIERTA', observacion TEXT)",
             'CREATE TABLE tipospago (idtipopago INTEGER PRIMARY KEY, tipopago TEXT UNIQUE, estado INTEGER DEFAULT 1, requierecuenta INTEGER DEFAULT 0)',
+            'CREATE TABLE notificaciones (idnotificacion INTEGER PRIMARY KEY AUTOINCREMENT, idusuario INTEGER NOT NULL, idtransferencia INTEGER, tipo TEXT NOT NULL, titulo TEXT NOT NULL, mensaje TEXT NOT NULL, url TEXT NOT NULL, leida INTEGER NOT NULL, created_at TEXT NOT NULL, fecha_lectura TEXT, clave_evento CHAR(64), UNIQUE (idusuario, clave_evento))',
             'CREATE TABLE pagoventa (idpagoventa INTEGER PRIMARY KEY, idapertura INTEGER REFERENCES aperturacaja(idapertura), idtipopago INTEGER REFERENCES tipospago(idtipopago), monto DECIMAL(10,2))',
             "CREATE TABLE movimientos_caja (idmovimientocaja INTEGER PRIMARY KEY AUTOINCREMENT, idapertura INTEGER REFERENCES aperturacaja(idapertura), idtipopago INTEGER REFERENCES tipospago(idtipopago), idusuario INTEGER REFERENCES usuarios(idusuario), tipo TEXT, concepto TEXT, monto DECIMAL(10,2), descripcion TEXT, fecha TEXT, token_operacion TEXT UNIQUE)",
             'CREATE TABLE cierres_caja_administrativos (idcierreadministrativo INTEGER PRIMARY KEY AUTOINCREMENT, idapertura INTEGER UNIQUE REFERENCES aperturacaja(idapertura), idadministrador INTEGER REFERENCES usuarios(idusuario), fecha TEXT, observacion TEXT)',
@@ -76,6 +77,8 @@ final class CajaDatabaseTest extends CIUnitTestCase
         $efectivo = $this->conexion->table('cierrecaja_detalle')->where('idapertura', $id)->where('idtipopago', 1)->get()->getRowArray();
         $this->assertEquals(135, $efectivo['montoesperado']);
         $this->assertEquals(-0.5, $efectivo['diferencia']);
+        $this->assertSame(1, $this->conexion->table('notificaciones')
+            ->where('idusuario', 7)->where('tipo', 'CAJA_DESCUADRE')->countAllResults());
         $this->expectException(InvalidArgumentException::class);
         $this->servicio->bloquearCobro($id, 2, 7);
     }

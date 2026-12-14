@@ -118,11 +118,82 @@ final class DescuentoVenta
         return $resultado;
     }
 
-    public static function validarTopeSinCosto(array $detalles, array $costos, array $descuentosLinea, float $porcentajeMax = 0.20): void
+    public static function prorratearComponentes(array $componentes, string $descuento): array
+    {
+        $descuentoCentimos = self::centimos($descuento, 'El descuento');
+        if ($descuentoCentimos === 0) {
+            return array_fill_keys(array_keys($componentes), '0.00');
+        }
+
+        $importes = [];
+        $subtotalCentimos = 0;
+        $maxIndice = null;
+        $maxImporte = -1;
+        foreach ($componentes as $indice => $componente) {
+            $precio = self::centimos($componente['precioventa'] ?? '0.00', 'El precio del componente');
+            $cantidad = self::centimos($componente['cantidad'] ?? '0.00', 'La cantidad del componente');
+            $importe = intdiv($precio * $cantidad + 50, 100);
+            $importes[$indice] = $importe;
+            $subtotalCentimos += $importe;
+            if ($importe > $maxImporte) {
+                $maxImporte = $importe;
+                $maxIndice = $indice;
+            }
+        }
+
+        if ($subtotalCentimos <= 0) {
+            $claves = array_keys($componentes);
+            if (!$claves) {
+                return [];
+            }
+            $resultado = array_fill_keys($claves, '0.00');
+            $resultado[$claves[array_key_last($claves)]] = number_format($descuentoCentimos / 100, 2, '.', '');
+            return $resultado;
+        }
+
+        $asignados = [];
+        $acumulado = 0;
+        foreach ($importes as $indice => $importe) {
+            $asignados[$indice] = intdiv($descuentoCentimos * $importe, $subtotalCentimos);
+            $acumulado += $asignados[$indice];
+        }
+        if ($maxIndice !== null) {
+            $asignados[$maxIndice] += $descuentoCentimos - $acumulado;
+        }
+
+        $resultado = [];
+        foreach ($asignados as $indice => $centimos) {
+            $resultado[$indice] = number_format($centimos / 100, 2, '.', '');
+        }
+        return $resultado;
+    }
+
+    public static function validarTopeSinCosto(
+        array $detalles,
+        array $costos,
+        array $descuentosLinea,
+        float $porcentajeMax = 0.20,
+        array $descuentosComponentes = [],
+        array $componentesPorDetalle = []
+    ): void
     {
         $subtotalSinCosto = 0;
         $descuentoSinCosto = 0;
         foreach ($detalles as $indice => $item) {
+            if (isset($componentesPorDetalle[$indice]) && $componentesPorDetalle[$indice]) {
+                foreach ($componentesPorDetalle[$indice] as $componenteIndice => $componente) {
+                    if ((float) ($componente['costounitario'] ?? 0) <= 0) {
+                        $precio = self::centimos($componente['precioventa'] ?? '0.00', 'El precio del componente');
+                        $cantidad = self::centimos($componente['cantidad'] ?? '0.00', 'La cantidad del componente');
+                        $subtotalSinCosto += intdiv($precio * $cantidad + 50, 100);
+                        $descuentoSinCosto += self::centimos(
+                            $descuentosComponentes[$indice][$componente['idproducto']] ?? '0.00',
+                            'El descuento del componente'
+                        );
+                    }
+                }
+                continue;
+            }
             if ((float) ($costos[$indice] ?? 0) <= 0) {
                 $precio = self::centimos($item['precioventa'] ?? '', 'El precio de venta');
                 $cantidad = self::centimos($item['cantidad'] ?? '', 'La cantidad');

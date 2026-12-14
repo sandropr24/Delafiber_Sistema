@@ -137,7 +137,13 @@
                         </div>
                         <div class="col-12 col-md-8">
                             <label for="numerodoc" class="form-label small fw-semibold">N° Documento <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="numerodoc" name="numerodoc" required inputmode="numeric" pattern="[0-9]{8}" title="Ingrese exactamente 8 dígitos para DNI." minlength="8" maxlength="8">
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="numerodoc" name="numerodoc" required inputmode="numeric" pattern="[0-9]{8}" title="Ingrese exactamente 8 dígitos para DNI." minlength="8" maxlength="8">
+                                <button type="button" class="btn btn-outline-primary" id="btnConsultarDoc" onclick="consultarDocumentoCliente()" title="Consultar RENIEC / SUNAT">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                            <small id="estadoConsultaDoc" class="text-muted d-block mt-1"></small>
                         </div>
                         <div class="col-12 col-md-6" id="contenedorNombres">
                             <label for="nombres" class="form-label small fw-semibold" id="labelNombres">Nombres <span class="text-danger">*</span></label>
@@ -177,7 +183,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<div id="clienteConfig" data-form="<?= esc(json_encode($formCliente ?? []), 'attr') ?>"></div>
+<div id="clienteConfig" data-base-url="<?= base_url() ?>" data-form="<?= esc(json_encode($formCliente ?? []), 'attr') ?>"></div>
 <script src="<?= base_url('js/directorio/busqueda-en-vivo.js') ?>?v=<?= filemtime(FCPATH . 'js/directorio/busqueda-en-vivo.js') ?>"></script>
 <script src="<?= base_url('js/clientes/index.js') ?>?v=<?= filemtime(FCPATH . 'js/clientes/index.js') ?>"></script>
 <?= $this->endSection() ?>

@@ -134,6 +134,25 @@ class CotizacionModel extends Model
             if ($nuevo === 'EMITIDA') $datos['fecha_emision'] = date('Y-m-d H:i:s');
             $this->db->table('cotizacion')->where('idcotizacion', $id)->update($datos);
             $this->evento($id, $usuario, $nuevo, 'Estado: ' . $nuevo . '.');
+            $notificaciones = new \App\Services\NotificationService($this->db);
+            if ($nuevo === 'EMITIDA') {
+                $notificaciones->generarRecordatorioCotizacion(
+                    $id,
+                    (string) $c['numero'],
+                    (string) $c['fechavencimiento'],
+                    (int) $c['idusuario']
+                );
+            }
+            if ($nuevo === 'ACEPTADA') {
+                $notificaciones->notificarUsuarios(
+                    [(int) $c['idusuario']],
+                    'cotizacion-aceptada:' . $id,
+                    \App\Services\NotificationService::TYPE_QUOTE_ACCEPTED,
+                    'Cotización aprobada',
+                    $c['numero'] . ' fue marcada como aceptada.',
+                    'admin/cotizaciones/detalles/' . $id
+                );
+            }
             if (!$this->db->transStatus()) throw new RuntimeException('No se pudo actualizar la cotización.');
             $this->db->transCommit();
         } catch (\Throwable $e) { $this->db->transRollback(); throw $e; }

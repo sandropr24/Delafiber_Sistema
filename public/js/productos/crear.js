@@ -145,7 +145,7 @@ function agregarImagenesGaleria(files) {
   if (combinados) {
     archivosGaleriaSeleccionados = combinados;
   } else {
-    alert(
+    void window.AppDialogs.alert(
       "La galería admite hasta 6 fotos adicionales. Marca una foto existente para quitarla o selecciona menos fotos.",
     );
   }
@@ -517,11 +517,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const campoCodigo = $("codigobarras");
 
     if (!window.Html5Qrcode || !panelEscaner || !estadoEscaner) {
-      alert("El lector no está disponible. Comprueba tu conexión e inténtalo nuevamente.");
+      await window.AppDialogs.alert("El lector no está disponible. Comprueba tu conexión e inténtalo nuevamente.");
       return;
     }
     if (!window.isSecureContext) {
-      alert("Abre DELAFIBER mediante HTTPS para utilizar la cámara.");
+      await window.AppDialogs.alert("Abre DELAFIBER mediante HTTPS para utilizar la cámara.");
       return;
     }
 
@@ -592,11 +592,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const cantidad = Number($("comboCantidad")?.value || 0);
 
     if (!Number.isInteger(idproducto) || idproducto <= 0) {
-      alert("Selecciona un producto o servicio.");
+      void window.AppDialogs.alert("Selecciona un producto o servicio.");
       return;
     }
     if (!Number.isFinite(cantidad) || cantidad <= 0) {
-      alert("Ingresa una cantidad mayor que cero.");
+      void window.AppDialogs.alert("Ingresa una cantidad mayor que cero.");
       return;
     }
     const existente = componentesCombo.find(item => item.idproducto === idproducto);

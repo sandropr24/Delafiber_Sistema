@@ -11,9 +11,11 @@ class Dashboard extends BaseController
         $db = \Config\Database::connect();
         $hoy = date('Y-m-d');
         $inicio = date('Y-m-d', strtotime('-6 days'));
+        $totalDevolucionesVenta = "(SELECT COALESCE(SUM(dv.total), 0) FROM devoluciones dv WHERE dv.idventa = ventas.idventa AND dv.estado = 'EJECUTADA')";
+        $totalNetoVenta = "GREATEST(ventas.total - {$totalDevolucionesVenta}, 0)";
 
         $ventasHoy = $db->table('ventas')
-            ->selectSum('total', 'monto_hoy')
+            ->select("COALESCE(SUM({$totalNetoVenta}), 0) AS monto_hoy", false)
             ->where('fechaanulacion', null)
             ->where('fecha >=', $hoy . ' 00:00:00')
             ->where('fecha <', date('Y-m-d', strtotime('+1 day')) . ' 00:00:00')
@@ -46,28 +48,35 @@ class Dashboard extends BaseController
             ->countAllResults();
 
         $ultimasVentas = $db->table('ventas')
-            ->select('ventas.*, personas.nombres, personas.apellidos, personas.razonsocial')
+            ->select("ventas.*, personas.nombres, personas.apellidos, personas.razonsocial, {$totalDevolucionesVenta} AS total_devuelto, {$totalNetoVenta} AS total_neto", false)
             ->join('personas', 'personas.idpersona = ventas.idcliente', 'left')
             ->where('ventas.fechaanulacion', null)
             ->orderBy('ventas.fecha', 'DESC')->limit(5)
             ->get()->getResultArray();
 
+        $devolucionesPorDetalle = "(SELECT dd.iddetventa, SUM(dd.cantidad) AS cantidad, SUM(dd.total) AS total
+            FROM detdevolucion dd
+            JOIN devoluciones d ON d.iddevolucion = dd.iddevolucion
+            WHERE d.estado = 'EJECUTADA'
+            GROUP BY dd.iddetventa) AS dev";
         $masVendidos = $db->table('detventa dv')
-            ->select('p.idproducto, p.nombre, p.tipo, SUM(dv.cantidad) AS unidades, SUM(dv.cantidad * dv.precioventa) AS importe', false)
+            ->select('p.idproducto, p.nombre, p.tipo, SUM(GREATEST(dv.cantidad - COALESCE(dev.cantidad, 0), 0)) AS unidades, SUM(GREATEST(dv.cantidad * dv.precioventa - COALESCE(dv.descuento_linea, 0) - COALESCE(dev.total, 0), 0)) AS importe', false)
             ->join('productos p', 'p.idproducto = dv.idproducto')
             ->join('ventas v', 'v.idventa = dv.idventa')
+            ->join($devolucionesPorDetalle, 'dev.iddetventa = dv.iddetventa', 'left', false)
             ->where('v.fechaanulacion', null)
             ->where('p.tipo', 'PRODUCTO')
             ->groupBy('p.idproducto, p.nombre, p.tipo')
+            ->having('unidades >', 0, false)
             ->orderBy('unidades', 'DESC')->limit(5)
             ->get()->getResultArray();
 
         $ventasPorDia = $db->table('ventas')
-            ->select('DATE(fecha) AS dia, SUM(total) AS monto', false)
-            ->where('fechaanulacion', null)
-            ->where('fecha >=', $inicio . ' 00:00:00')
-            ->where('fecha <', date('Y-m-d', strtotime('+1 day')) . ' 00:00:00')
-            ->groupBy('DATE(fecha)')->get()->getResultArray();
+            ->select("DATE(ventas.fecha) AS dia, COALESCE(SUM({$totalNetoVenta}), 0) AS monto", false)
+            ->where('ventas.fechaanulacion', null)
+            ->where('ventas.fecha >=', $inicio . ' 00:00:00')
+            ->where('ventas.fecha <', date('Y-m-d', strtotime('+1 day')) . ' 00:00:00')
+            ->groupBy('DATE(ventas.fecha)', false)->get()->getResultArray();
 
         $montos = [];
         foreach ($ventasPorDia as $fila) {
