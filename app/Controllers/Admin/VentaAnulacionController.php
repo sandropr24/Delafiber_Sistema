@@ -53,19 +53,29 @@ class VentaAnulacionController extends BaseController
         }
 
         $db = \Config\Database::connect();
-        if (!in_array($this->rolActual($db, $idUsuario), ['Administrador', 'Vendedor'], true)) {
+        $rol = $this->rolActual($db, $idUsuario);
+        if (!in_array($rol, ['Administrador', 'Vendedor'], true)) {
             return redirect()->to('admin/ventas')->with('error', 'No tienes permiso para solicitar anulaciones.');
         }
 
         $db->transBegin();
         try {
             $venta = $db->query(
-                'SELECT idventa, fechaanulacion FROM ventas WHERE idventa = ? FOR UPDATE',
+                'SELECT idventa, idvendedor, idlocal, fechaanulacion FROM ventas WHERE idventa = ? FOR UPDATE',
                 [$idVenta]
             )->getRowArray();
 
             if (!$venta || $venta['fechaanulacion'] !== null) {
                 throw new \RuntimeException('La venta no existe o ya fue anulada.');
+            }
+
+            if ($rol === 'Vendedor') {
+                $idLocalSession = (int) session()->get('idlocal');
+                $esPropia = (int) $venta['idvendedor'] === $idUsuario;
+                $esSuLocal = $idLocalSession > 0 && (int) $venta['idlocal'] === $idLocalSession;
+                if (!$esPropia && !$esSuLocal) {
+                    throw new \RuntimeException('Solo puedes solicitar la anulación de ventas propias o de tu local.');
+                }
             }
 
             $entrega = $db->table('entregas')->select('estado')
