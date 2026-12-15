@@ -43,6 +43,18 @@ class ProveedorSeeder extends Seeder
             ],
         ];
 
-        $this->db->table('proveedores')->insertBatch($data);
+        $rucsExistentes = array_column(
+            $this->db->table('proveedores')->select('ruc')->get()->getResultArray(),
+            'ruc'
+        );
+
+        $nuevos = array_values(array_filter(
+            $data,
+            static fn(array $fila): bool => !in_array($fila['ruc'], $rucsExistentes, true)
+        ));
+
+        if ($nuevos !== []) {
+            $this->db->table('proveedores')->insertBatch($nuevos);
+        }
     }
 }
