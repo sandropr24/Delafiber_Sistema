@@ -16,6 +16,7 @@ use App\Models\TipoPagoModel;
 use App\Models\VentaModel;
 use App\Services\CajaService;
 use App\Services\CobroPosteriorService;
+use App\Services\VentaAnulacionService;
 use App\Services\VentaEstadoInicial;
 use CodeIgniter\Database\BaseConnection;
 
@@ -193,7 +194,7 @@ final class VentaConsultaService
             'anulacionComercial' => $anulacion, 'reembolsos' => $reembolsos, 'aperturasReembolso' => session()->get('rol') === 'Administrador' ? $caja->aperturasPropias((int) session()->get('idusuario')) : [],
             'devoluciones' => $devoluciones, 'devueltoPorDetalle' => $devueltoPorDetalle, 'seriesPorDetalle' => $seriesPorDetalle,
             'pagadoNetoDevolucion' => $pagadoNetoDevolucion, 'saldoPendienteDevolucion' => $saldoPendienteDevolucion,
-            'solicitudesAnulacion' => $solicitudes, 'solicitudActiva' => $solicitudActiva, 'puedeSolicitar' => in_array(session()->get('rol'), ['Administrador', 'Vendedor'], true), 'puedeAutorizar' => session()->get('rol') === 'Administrador',
+            'solicitudesAnulacion' => $solicitudes, 'solicitudActiva' => $solicitudActiva, 'verificacionAnulable' => (new VentaAnulacionService($this->db))->verificarAnulable($idventa), 'puedeSolicitar' => in_array(session()->get('rol'), ['Administrador', 'Vendedor'], true), 'puedeAutorizar' => session()->get('rol') === 'Administrador',
             'saldoCobro' => (new CobroPosteriorService($this->db))->saldo($idventa)['saldo'], 'aperturasCobro' => $caja->aperturasPropias((int) session()->get('idusuario')),
             'mediosCobro' => $this->db->table('tipospago')->where('estado', 1)->orderBy('idtipopago')->get()->getResultArray(), 'cuentasCobro' => $this->db->table('cuentasbancarias')->where('estado', 1)->where('moneda', 'PEN')->orderBy('banco, numerocuenta')->get()->getResultArray(),
             'tecnicosCobro' => $this->db->table('tecnicos')->where('estado', 'ACTIVO')->orderBy('apellidos, nombres')->get()->getResultArray(), 'cuotas' => $this->db->table('cuotas')->where('idventa', $idventa)->orderBy('nrocuota')->get()->getResultArray(),

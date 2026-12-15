@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Services\CajaService;
+use App\Services\VentaAnulacionService;
 
 class VentaAnulacionController extends BaseController
 {
@@ -76,6 +77,11 @@ class VentaAnulacionController extends BaseController
                 if (!$esPropia && !$esSuLocal) {
                     throw new \RuntimeException('Solo puedes solicitar la anulación de ventas propias o de tu local.');
                 }
+            }
+
+            $anulable = (new VentaAnulacionService($db))->verificarAnulable($idVenta);
+            if (!$anulable['ok']) {
+                throw new \RuntimeException($anulable['motivo']);
             }
 
             $entrega = $db->table('entregas')->select('estado')
@@ -262,6 +268,11 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('La venta no existe o ya está anulada.');
             }
 
+            $anulable = (new VentaAnulacionService($db))->verificarAnulable($idVenta);
+            if (!$anulable['ok']) {
+                throw new \RuntimeException($anulable['motivo']);
+            }
+
             if (!$solicitud || $solicitud['estado'] !== 'AUTORIZADA') {
                 throw new \RuntimeException('La solicitud no está autorizada para ejecutarse.');
             }
@@ -270,24 +281,12 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('La entrega debe estar CANCELADA y nunca haberse confirmado como entregada.');
             }
 
-            if ($venta['tipodocumento'] !== 'NOTA_VENTA' || (int) $venta['estafacturado'] !== 0) {
-                throw new \RuntimeException('Los comprobantes tributarios o facturados requieren una revisión documental independiente.');
-            }
-
-            if ($venta['formapago'] !== 'CONTADO') {
-                throw new \RuntimeException('Las ventas a cuotas, adelanto/saldo o crédito necesitan un procedimiento adicional antes de anularse.');
-            }
-
             $estadoCancelado = $db->query(
                 "SELECT idestado FROM estadoventa WHERE LOWER(TRIM(estado)) IN ('cancelada','cancelado') LIMIT 1"
             )->getRowArray();
 
             if (!$estadoCancelado) {
                 throw new \RuntimeException('Falta configurar el estado Cancelada en estadoventa.');
-            }
-
-            if ($db->table('anulaciones_comerciales')->where('idventa', $idVenta)->countAllResults() > 0) {
-                throw new \RuntimeException('Esta venta ya tiene una anulación ejecutada.');
             }
 
             if ($db->tableExists('ordenes_servicio')) {

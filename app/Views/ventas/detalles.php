@@ -46,7 +46,8 @@ if ($descuentoAplicado === null && $subtotal !== null) {
 $estadoEntrega = (string) ($entregaComercial['estado'] ?? 'Sin registro');
 $ventaAnulada = !empty($venta['fechaanulacion']) || !empty($anulacionComercial);
 $entregaCancelada = $estadoEntrega === 'CANCELADO';
-$puedeSolicitarAnulacion = !empty($puedeSolicitar) && !$ventaAnulada && $entregaCancelada && !$solicitudActiva;
+$esAnulable = !empty($verificacionAnulable['ok']);
+$puedeSolicitarAnulacion = !empty($puedeSolicitar) && !$ventaAnulada && $entregaCancelada && !$solicitudActiva && $esAnulable;
 $esAdministradorAnulacion = !empty($puedeAutorizar);
 $puedeDevolver = ($estadoEntrega === 'ENTREGADO') && (session('rol') === 'Administrador') && !$ventaAnulada;
 $esVentaCuotas = ($venta['formapago'] ?? '') === 'CUOTAS';
@@ -477,6 +478,10 @@ $cuotasPorId = array_column($cuotas ?? [], null, 'idcuota');
                     <?php endif; ?>
                     <?php if ($ventaAnulada): ?>
                         <div class="alert alert-success small mt-3 mb-0">La anulación comercial ya fue ejecutada. No se permiten nuevas solicitudes.</div>
+                    <?php elseif (!$esAnulable): ?>
+                        <div class="alert alert-secondary small mt-3 mb-0">
+                            <?= esc($verificacionAnulable['motivo'] ?? 'Esta venta no puede anularse.') ?>
+                        </div>
                     <?php elseif (!$entregaCancelada): ?>
                         <div class="alert alert-secondary small mt-3 mb-0">
                             Para solicitar la anulación, primero debe cancelarse la entrega desde el módulo Entregas.
