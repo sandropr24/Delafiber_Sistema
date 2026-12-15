@@ -3,6 +3,8 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Services\CajaService;
+use InvalidArgumentException;
 
 class Dashboard extends BaseController
 {
@@ -90,10 +92,22 @@ class Dashboard extends BaseController
             $graficoMontos[] = $montos[$fecha] ?? 0;
         }
 
+        $mostrarAvisoCaja = false;
+        $idUsuario = (int) session()->get('idusuario');
+        if ($idUsuario > 0) {
+            try {
+                $cajaService = new CajaService($db);
+                $mostrarAvisoCaja = empty($cajaService->aperturasPropias($idUsuario));
+            } catch (InvalidArgumentException) {
+                $mostrarAvisoCaja = false;
+            }
+        }
+
         return view('dashboard/index', [
             'titulo' => 'Panel de Control',
             'nombreUsuario' => session()->get('nombres') ?? session()->get('nombreusuario'),
             'rol' => session()->get('rol'),
+            'mostrarAvisoCaja' => $mostrarAvisoCaja,
             'totalVentasHoy' => (float) ($ventasHoy['monto_hoy'] ?? 0),
             'stockCritico' => $stockCritico,
             'productosStockCritico' => $productosStockCritico,

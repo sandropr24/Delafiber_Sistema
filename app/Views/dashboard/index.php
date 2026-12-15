@@ -24,6 +24,14 @@ $indicadores = [
             <p>¡Hola, <?= esc($nombreUsuario ?? 'Usuario') ?>! Este es el resumen comercial de Delafiber.</p>
         </div>
         <div class="small text-muted">
+            <?php if (!empty($mostrarAvisoCaja)): ?>
+                <a href="<?= base_url('admin/caja') ?>"
+                   class="d-inline-flex align-items-center gap-1 px-2 py-1 me-2 rounded-pill text-decoration-none fw-semibold bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                   style="background-color: #fef3c7; color: #92400e; font-size: 0.78rem;">
+                    <span class="rounded-circle d-inline-block" style="width: 6px; height: 6px; background-color: #d97706;"></span>
+                    Caja cerrada (Abrir) &rarr;
+                </a>
+            <?php endif; ?>
             <i class="bi bi-calendar3 me-1"></i> <?= date('d/m/Y') ?>
             <span class="badge ms-2 df-role"><?= esc($rol ?? '') ?></span>
         </div>
