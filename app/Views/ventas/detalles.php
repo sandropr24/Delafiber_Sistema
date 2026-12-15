@@ -508,17 +508,27 @@ $cuotasPorId = array_column($cuotas ?? [], null, 'idcuota');
                     <?php if ($esAdministradorAnulacion && !$ventaAnulada && !empty($solicitudesAnulacion)): ?>
                         <?php foreach ($solicitudesAnulacion as $solicitud): ?>
                             <?php if (($solicitud['estado'] ?? '') === 'PENDIENTE'): ?>
-                                <div class="card border mt-3">
-                                    <div class="card-header bg-light fw-semibold">Revisar solicitud N.º <?= (int) $solicitud['idsolicitud'] ?></div>
+                                <div class="card border-danger mt-3">
+                                    <div class="card-header bg-light fw-semibold">Revisar y ejecutar solicitud N.º <?= (int) $solicitud['idsolicitud'] ?></div>
                                     <div class="card-body">
                                         <p class="small text-muted mb-2">Motivo: <?= esc($solicitud['motivo'] ?? '') ?></p>
-                                        <form action="<?= base_url('admin/ventas/revisar-anulacion/' . (int) $solicitud['idsolicitud']) ?>" method="post">
+                                        <div class="alert alert-warning small">
+                                            Autorizar y ejecutar libera reservas, cambia el estado comercial de la venta y genera el acta de anulación.
+                                            No realiza automáticamente ningún reembolso de dinero.
+                                        </div>
+                                        <form action="<?= base_url('admin/ventas/autorizar-y-ejecutar/' . (int) $solicitud['idsolicitud']) ?>" method="post">
                                             <?= csrf_field() ?>
-                                            <label class="form-label" for="observacionRevision<?= (int) $solicitud['idsolicitud'] ?>">Observación de la revisión</label>
-                                            <textarea id="observacionRevision<?= (int) $solicitud['idsolicitud'] ?>" name="observacion" class="form-control mb-2" minlength="10" maxlength="2000" rows="2" required></textarea>
+                                            <div class="form-check mb-3">
+                                                <input class="form-check-input" type="checkbox" id="inventarioVerificadoPendiente<?= (int) $solicitud['idsolicitud'] ?>" name="inventario_verificado" value="1">
+                                                <label class="form-check-label" for="inventarioVerificadoPendiente<?= (int) $solicitud['idsolicitud'] ?>">Verifiqué físicamente que los artículos no fueron entregados y que el inventario corresponde a la reserva.</label>
+                                            </div>
+                                            <label class="form-label" for="observacionRevision<?= (int) $solicitud['idsolicitud'] ?>">Observación del control de inventario / revisión</label>
+                                            <textarea id="observacionRevision<?= (int) $solicitud['idsolicitud'] ?>" name="observacion_inventario" class="form-control mb-3" minlength="10" maxlength="1000" rows="3" required placeholder="Describe la verificación física o el motivo del rechazo."></textarea>
                                             <div class="d-flex flex-wrap gap-2">
-                                                <button type="submit" name="decision" value="AUTORIZADA" class="btn btn-outline-success" data-confirmacion="¿Autorizar el trámite? Esto aún NO anula la venta.">Autorizar</button>
-                                                <button type="submit" name="decision" value="RECHAZADA" class="btn btn-outline-danger" data-confirmacion="¿Rechazar esta solicitud?">Rechazar</button>
+                                                <button type="submit" class="btn btn-danger" data-confirmacion="ATENCIÓN: ¿Autorizar y ejecutar definitivamente la anulación de esta venta? Esta acción no puede deshacerse desde esta pantalla.">
+                                                    <i class="bi bi-exclamation-triangle me-1"></i> Autorizar y ejecutar
+                                                </button>
+                                                <button type="submit" formaction="<?= base_url('admin/ventas/revisar-anulacion/' . (int) $solicitud['idsolicitud']) ?>" name="decision" value="RECHAZADA" class="btn btn-outline-secondary" data-confirmacion="¿Rechazar esta solicitud?">Rechazar</button>
                                             </div>
                                         </form>
                                     </div>

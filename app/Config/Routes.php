@@ -146,6 +146,7 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
         $routes->get('nota-pdf/(:num)', 'NotaVentaPdfController::generar/$1');
         $routes->post('solicitar-anulacion/(:num)', 'VentaAnulacionController::solicitar/$1');
         $routes->post('revisar-anulacion/(:num)', 'VentaAnulacionController::revisar/$1', ['filter' => 'auth:Administrador']);
+        $routes->post('autorizar-y-ejecutar/(:num)', 'VentaAnulacionController::autorizarYEjecutar/$1', ['filter' => 'auth:Administrador']);
         $routes->post('ejecutar-anulacion/(:num)', 'VentaAnulacionController::ejecutar/$1', ['filter' => 'auth:Administrador']);
         $routes->post('reembolsar/(:num)', 'VentaAnulacionController::reembolsar/$1', ['filter' => 'auth:Administrador']);
         $routes->post('devolver/(:num)', 'DevolucionController::devolver/$1', ['filter' => 'auth:Administrador']);

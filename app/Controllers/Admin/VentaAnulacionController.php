@@ -133,7 +133,7 @@ class VentaAnulacionController extends BaseController
         }
 
         $decision = (string) $this->request->getPost('decision');
-        $observacion = trim((string) $this->request->getPost('observacion'));
+        $observacion = trim((string) ($this->request->getPost('observacion') ?? $this->request->getPost('observacion_inventario')));
 
         if (
             !in_array($decision, ['AUTORIZADA', 'RECHAZADA'], true)
@@ -177,6 +177,10 @@ class VentaAnulacionController extends BaseController
             }
 
             if ($decision === 'AUTORIZADA') {
+                if ((int) $solicitud['idsolicitante'] === $idUsuario && config('Anulacion')->requiereRevisorDistinto) {
+                    throw new \RuntimeException('La anulación debe ser autorizada por un administrador distinto al solicitante.');
+                }
+
                 $entrega = $db->table('entregas')->select('estado')
                     ->where('idventa', $idVenta)->get()->getRowArray();
 
@@ -213,6 +217,109 @@ class VentaAnulacionController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'Revisar solicitud anulación: ' . $e->getMessage());
+            return redirect()->to($destino)->with('error', $e->getMessage());
+        }
+    }
+
+    public function autorizarYEjecutar(int $idSolicitud)
+    {
+        $idUsuario = (int) session()->get('idusuario');
+        $db = \Config\Database::connect();
+
+        if ($idUsuario <= 0 || $this->rolActual($db, $idUsuario) !== 'Administrador') {
+            return redirect()->to('admin/ventas')->with('error', 'Solo un administrador puede autorizar y ejecutar anulaciones.');
+        }
+
+        $confirmado = (string) $this->request->getPost('inventario_verificado');
+        $observacion = trim((string) $this->request->getPost('observacion_inventario'));
+
+        if ($confirmado !== '1' || mb_strlen($observacion) < 15 || mb_strlen($observacion) > 1000) {
+            return redirect()->to('admin/ventas')->with('error', 'Confirma el control físico e indica una observación de 15 a 1000 caracteres.');
+        }
+
+        $destino = 'admin/ventas';
+        $db->transBegin();
+
+        try {
+            $referencia = $db->table('solicitudes_anulacion')
+                ->select('idventa')
+                ->where('idsolicitud', $idSolicitud)
+                ->get()->getRowArray();
+
+            if (!$referencia) {
+                throw new \RuntimeException('Solicitud inexistente.');
+            }
+
+            $idVenta = (int) $referencia['idventa'];
+            $destino = 'admin/ventas/detalles/' . $idVenta;
+
+            $venta = $db->query(
+                'SELECT * FROM ventas WHERE idventa = ? FOR UPDATE',
+                [$idVenta]
+            )->getRowArray();
+
+            $solicitud = $db->query(
+                'SELECT * FROM solicitudes_anulacion WHERE idsolicitud = ? FOR UPDATE',
+                [$idSolicitud]
+            )->getRowArray();
+
+            $entrega = $db->query(
+                'SELECT * FROM entregas WHERE idventa = ? FOR UPDATE',
+                [$idVenta]
+            )->getRowArray();
+
+            if (!$solicitud || $solicitud['estado'] !== 'PENDIENTE') {
+                throw new \RuntimeException('La solicitud ya fue revisada o no existe.');
+            }
+
+            $esMismoUsuario = (int) $solicitud['idsolicitante'] === $idUsuario;
+            if ($esMismoUsuario && config('Anulacion')->requiereRevisorDistinto) {
+                throw new \RuntimeException('La anulación debe ser autorizada por un administrador distinto al solicitante.');
+            }
+
+            $ahora = date('Y-m-d H:i:s');
+            $actualizado = $db->table('solicitudes_anulacion')
+                ->where('idsolicitud', $idSolicitud)
+                ->where('estado', 'PENDIENTE')
+                ->update([
+                    'estado' => 'AUTORIZADA',
+                    'idrevisor' => $idUsuario,
+                    'observacion_revision' => $observacion,
+                    'fecha_revision' => $ahora,
+                    'autoautorizada' => $esMismoUsuario ? 1 : 0,
+                ]);
+
+            if (!$actualizado || $db->affectedRows() !== 1) {
+                throw new \RuntimeException('No se pudo autorizar la solicitud.');
+            }
+
+            $estadoReembolso = $this->ejecutarAnulacionInterna(
+                $db,
+                $idSolicitud,
+                $idVenta,
+                $idUsuario,
+                $observacion,
+                $venta,
+                $solicitud,
+                $entrega,
+                $esMismoUsuario
+            );
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Error al confirmar la transacción de anulación.');
+            }
+
+            $db->transCommit();
+
+            return redirect()->to($destino)->with(
+                'success',
+                $estadoReembolso['estadoReembolso'] === 'PENDIENTE'
+                    ? 'Venta anulada y reservas liberadas. Reembolso de S/ ' . number_format($estadoReembolso['pagado'], 2) . ' PENDIENTE; no se ha devuelto dinero automáticamente.'
+                    : 'Venta anulada y reservas liberadas. Sin pagos registrados para reembolsar.'
+            );
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Autorizar y ejecutar anulación: ' . $e->getMessage());
             return redirect()->to($destino)->with('error', $e->getMessage());
         }
     }
@@ -264,6 +371,57 @@ class VentaAnulacionController extends BaseController
                 [$idVenta]
             )->getRowArray();
 
+            if (!$solicitud || $solicitud['estado'] !== 'AUTORIZADA') {
+                throw new \RuntimeException('La solicitud no está autorizada para ejecutarse.');
+            }
+
+            $resultado = $this->ejecutarAnulacionInterna(
+                $db,
+                $idSolicitud,
+                $idVenta,
+                $idUsuario,
+                $observacion,
+                $venta,
+                $solicitud,
+                $entrega,
+                false
+            );
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Error al confirmar la transacción de anulación.');
+            }
+
+            $db->transCommit();
+
+            return redirect()->to($destino)->with(
+                'success',
+                $resultado['estadoReembolso'] === 'PENDIENTE'
+                    ? 'Venta anulada y reservas liberadas. Reembolso de S/ ' . number_format($resultado['pagado'], 2) . ' PENDIENTE; no se ha devuelto dinero automáticamente.'
+                    : 'Venta anulada y reservas liberadas. Sin pagos registrados para reembolsar.'
+            );
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Ejecutar anulación comercial: ' . $e->getMessage());
+            return redirect()->to($destino)->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Ejecuta la anulación comercial dentro de una transacción activa con bloqueos FOR UPDATE previos.
+     *
+     * @return array{estadoReembolso: string, pagado: float}
+     */
+    private function ejecutarAnulacionInterna(
+        $db,
+        int $idSolicitud,
+        int $idVenta,
+        int $idUsuario,
+        string $observacion,
+        ?array $venta,
+        array $solicitud,
+        ?array $entrega,
+        bool $autoautorizada
+    ): array {
             if (!$venta || $venta['fechaanulacion'] !== null) {
                 throw new \RuntimeException('La venta no existe o ya está anulada.');
             }
@@ -271,10 +429,6 @@ class VentaAnulacionController extends BaseController
             $anulable = (new VentaAnulacionService($db))->verificarAnulable($idVenta);
             if (!$anulable['ok']) {
                 throw new \RuntimeException($anulable['motivo']);
-            }
-
-            if (!$solicitud || $solicitud['estado'] !== 'AUTORIZADA') {
-                throw new \RuntimeException('La solicitud no está autorizada para ejecutarse.');
             }
 
             if (!$entrega || $entrega['estado'] !== 'CANCELADO' || !empty($entrega['fechaentrega'])) {
@@ -508,29 +662,22 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('No se pudo guardar el acta de anulación.');
             }
 
+            $mensajeNotif = $autoautorizada
+                ? 'La venta #' . $idVenta . ' fue autoautorizada y anulada por el mismo solicitante. Reembolso pendiente: S/ ' . number_format($pagado, 2) . '.'
+                : 'La venta #' . $idVenta . ' fue anulada. Reembolso pendiente: S/ ' . number_format($pagado, 2) . '.';
+
             (new \App\Services\NotificationService($db))->notificarAdministradores(
                 'venta-anulada:' . $idVenta,
                 \App\Services\NotificationService::TYPE_SALE_VOIDED,
-                'Venta anulada',
-                'La venta #' . $idVenta . ' fue anulada. Reembolso pendiente: S/ ' . number_format($pagado, 2) . '.',
-                'admin/ventas/detalles/' . $idVenta
+                $autoautorizada ? 'Venta anulada (autoautorizada)' : 'Venta anulada',
+                $mensajeNotif,
+                'admin/ventas/detalles/' . $idVenta,
+                $autoautorizada ? $idUsuario : null
             );
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException('Error al confirmar la transacción de anulación.');
-            }
 
-            $db->transCommit();
-
-            return redirect()->to($destino)->with(
-                'success',
-                $estadoReembolso === 'PENDIENTE'
-                    ? 'Venta anulada y reservas liberadas. Reembolso de S/ ' . number_format($pagado, 2) . ' PENDIENTE; no se ha devuelto dinero automáticamente.'
-                    : 'Venta anulada y reservas liberadas. Sin pagos registrados para reembolsar.'
-            );
-        } catch (\Throwable $e) {
-            $db->transRollback();
-            log_message('error', 'Ejecutar anulación comercial: ' . $e->getMessage());
-            return redirect()->to($destino)->with('error', $e->getMessage());
-        }
+            return [
+                'estadoReembolso' => $estadoReembolso,
+                'pagado' => $pagado,
+            ];
     }
 }
