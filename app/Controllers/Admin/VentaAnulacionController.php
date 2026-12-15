@@ -279,7 +279,7 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('La anulación debe ser autorizada por un administrador distinto al solicitante.');
             }
 
-            // $ahora ya definido al cancelar entrega si aplicó
+            $ahora = date('Y-m-d H:i:s');
             $actualizado = $db->table('solicitudes_anulacion')
                 ->where('idsolicitud', $idSolicitud)
                 ->where('estado', 'PENDIENTE')
@@ -424,6 +424,8 @@ class VentaAnulacionController extends BaseController
         ?array $entrega,
         bool $autoautorizada
     ): array {
+            $ahora = date('Y-m-d H:i:s');
+
             if (!$venta || $venta['fechaanulacion'] !== null) {
                 throw new \RuntimeException('La venta no existe o ya está anulada.');
             }
@@ -445,8 +447,6 @@ class VentaAnulacionController extends BaseController
             if (!in_array($estadoEntrega, ['CANCELADO', 'PENDIENTE', 'RECHAZADO', 'REPROGRAMADO', 'INCIDENCIA'], true)) {
                 throw new \RuntimeException('Estado de entrega no válido para anulación.');
             }
-
-            $ahora = date('Y-m-d H:i:s');
 
             if ($estadoEntrega !== 'CANCELADO') {
                 $entregaActualizada = $db->table('entregas')
@@ -641,8 +641,6 @@ class VentaAnulacionController extends BaseController
             if ($pagado > (float) $venta['total'] + 0.01) {
                 throw new \RuntimeException('Los pagos superan el total de la venta. Revisa el cobro antes de anular.');
             }
-
-            // $ahora ya definido al cancelar entrega si aplicó
 
             foreach ($series as $serie) {
                 $actualizado = $db->table('series')
