@@ -46,8 +46,9 @@ if ($descuentoAplicado === null && $subtotal !== null) {
 $estadoEntrega = (string) ($entregaComercial['estado'] ?? 'Sin registro');
 $ventaAnulada = !empty($venta['fechaanulacion']) || !empty($anulacionComercial);
 $entregaCancelada = $estadoEntrega === 'CANCELADO';
+$entregaCancelableOCancelada = in_array($estadoEntrega, ['CANCELADO', 'PENDIENTE', 'RECHAZADO', 'REPROGRAMADO', 'INCIDENCIA'], true) && empty($entregaComercial['fechaentrega']);
 $esAnulable = !empty($verificacionAnulable['ok']);
-$puedeSolicitarAnulacion = !empty($puedeSolicitar) && !$ventaAnulada && $entregaCancelada && !$solicitudActiva && $esAnulable;
+$puedeSolicitarAnulacion = !empty($puedeSolicitar) && !$ventaAnulada && $entregaCancelableOCancelada && !$solicitudActiva && $esAnulable;
 $esAdministradorAnulacion = !empty($puedeAutorizar);
 $puedeDevolver = ($estadoEntrega === 'ENTREGADO') && (session('rol') === 'Administrador') && !$ventaAnulada;
 $esVentaCuotas = ($venta['formapago'] ?? '') === 'CUOTAS';
@@ -482,9 +483,9 @@ $cuotasPorId = array_column($cuotas ?? [], null, 'idcuota');
                         <div class="alert alert-secondary small mt-3 mb-0">
                             <?= esc($verificacionAnulable['motivo'] ?? 'Esta venta no puede anularse.') ?>
                         </div>
-                    <?php elseif (!$entregaCancelada): ?>
+                    <?php elseif (!$entregaCancelableOCancelada): ?>
                         <div class="alert alert-secondary small mt-3 mb-0">
-                            Para solicitar la anulación, primero debe cancelarse la entrega desde el módulo Entregas.
+                            La entrega está en camino o ya fue entregada.
                             Una entrega confirmada como ENTREGADO requiere un procedimiento de devolución, no esta anulación.
                         </div>
                     <?php endif; ?>
@@ -533,7 +534,7 @@ $cuotasPorId = array_column($cuotas ?? [], null, 'idcuota');
                                         </form>
                                     </div>
                                 </div>
-                            <?php elseif (($solicitud['estado'] ?? '') === 'AUTORIZADA' && $entregaCancelada): ?>
+                            <?php elseif (($solicitud['estado'] ?? '') === 'AUTORIZADA' && $entregaCancelableOCancelada): ?>
                                 <div class="card border-danger mt-3">
                                     <div class="card-header bg-light fw-semibold">Ejecutar anulación autorizada N.º <?= (int) $solicitud['idsolicitud'] ?></div>
                                     <div class="card-body">

@@ -249,6 +249,10 @@ class EntregaController extends BaseController
             if (!$entrega) {
                 throw new \RuntimeException('Entrega no encontrada.');
             }
+            $anulable = (new \App\Services\VentaAnulacionService($db))->verificarAnulable((int) $entrega['idventa']);
+            if (!$anulable['ok']) {
+                throw new \RuntimeException($anulable['motivo']);
+            }
             $anterior = (string) $entrega['estado'];
             if (!in_array($anterior, ['PENDIENTE', 'RECHAZADO', 'REPROGRAMADO', 'INCIDENCIA'], true)) {
                 throw new \RuntimeException('No es posible cancelar esta entrega. Si está en camino, verifica primero el retorno físico; si ya fue entregada, utiliza un proceso de devolución.');
@@ -283,7 +287,10 @@ class EntregaController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'Cancelar entrega: ' . $e->getMessage());
-            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'No se pudo cancelar la entrega. Inténtelo nuevamente.']);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => $e instanceof \RuntimeException ? $e->getMessage() : 'No se pudo cancelar la entrega. Inténtelo nuevamente.',
+            ]);
         }
     }
 

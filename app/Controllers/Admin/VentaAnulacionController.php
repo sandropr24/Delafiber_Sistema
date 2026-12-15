@@ -84,11 +84,12 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException($anulable['motivo']);
             }
 
-            $entrega = $db->table('entregas')->select('estado')
+            $entrega = $db->table('entregas')->select('estado, fechaentrega')
                 ->where('idventa', $idVenta)->get()->getRowArray();
 
-            if (!$entrega || $entrega['estado'] !== 'CANCELADO') {
-                throw new \RuntimeException('Primero debe cancelarse logísticamente la entrega.');
+            $estadosPermitidosEntrega = ['CANCELADO', 'PENDIENTE', 'RECHAZADO', 'REPROGRAMADO', 'INCIDENCIA'];
+            if (!$entrega || !in_array((string) $entrega['estado'], $estadosPermitidosEntrega, true) || !empty($entrega['fechaentrega'])) {
+                throw new \RuntimeException('La entrega no es cancelable ni está cancelada.');
             }
 
             $existente = $db->table('solicitudes_anulacion')
@@ -181,11 +182,12 @@ class VentaAnulacionController extends BaseController
                     throw new \RuntimeException('La anulación debe ser autorizada por un administrador distinto al solicitante.');
                 }
 
-                $entrega = $db->table('entregas')->select('estado')
+                $entrega = $db->table('entregas')->select('estado, fechaentrega')
                     ->where('idventa', $idVenta)->get()->getRowArray();
 
-                if (!$entrega || $entrega['estado'] !== 'CANCELADO') {
-                    throw new \RuntimeException('La entrega debe continuar CANCELADA antes de autorizar el trámite.');
+                $estadosPermitidosEntrega = ['CANCELADO', 'PENDIENTE', 'RECHAZADO', 'REPROGRAMADO', 'INCIDENCIA'];
+                if (!$entrega || !in_array((string) $entrega['estado'], $estadosPermitidosEntrega, true) || !empty($entrega['fechaentrega'])) {
+                    throw new \RuntimeException('La entrega no es cancelable ni está cancelada.');
                 }
             }
 
@@ -277,7 +279,7 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('La anulación debe ser autorizada por un administrador distinto al solicitante.');
             }
 
-            $ahora = date('Y-m-d H:i:s');
+            // $ahora ya definido al cancelar entrega si aplicó
             $actualizado = $db->table('solicitudes_anulacion')
                 ->where('idsolicitud', $idSolicitud)
                 ->where('estado', 'PENDIENTE')
@@ -431,8 +433,45 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException($anulable['motivo']);
             }
 
-            if (!$entrega || $entrega['estado'] !== 'CANCELADO' || !empty($entrega['fechaentrega'])) {
-                throw new \RuntimeException('La entrega debe estar CANCELADA y nunca haberse confirmado como entregada.');
+            if (!$entrega) {
+                throw new \RuntimeException('No se encontró la entrega asociada a esta venta.');
+            }
+
+            $estadoEntrega = (string) $entrega['estado'];
+            if (in_array($estadoEntrega, ['EN_CAMINO', 'ENTREGADO'], true) || !empty($entrega['fechaentrega'])) {
+                throw new \RuntimeException('No se puede anular: la entrega está en camino o ya fue entregada.');
+            }
+
+            if (!in_array($estadoEntrega, ['CANCELADO', 'PENDIENTE', 'RECHAZADO', 'REPROGRAMADO', 'INCIDENCIA'], true)) {
+                throw new \RuntimeException('Estado de entrega no válido para anulación.');
+            }
+
+            $ahora = date('Y-m-d H:i:s');
+
+            if ($estadoEntrega !== 'CANCELADO') {
+                $entregaActualizada = $db->table('entregas')
+                    ->where('identrega', (int) $entrega['identrega'])
+                    ->where('estado', $estadoEntrega)
+                    ->update(['estado' => 'CANCELADO']);
+
+                if (!$entregaActualizada || $db->affectedRows() !== 1) {
+                    throw new \RuntimeException('No se pudo cancelar la entrega asociada.');
+                }
+
+                if (!$db->table('entrega_incidencias')->insert([
+                    'identrega' => (int) $entrega['identrega'],
+                    'idusuario' => $idUsuario,
+                    'idtecnico' => !empty($entrega['idtecnico']) ? $entrega['idtecnico'] : null,
+                    'tipo' => 'CANCELACION_ENTREGA',
+                    'motivo' => (string) $solicitud['motivo'],
+                    'estado_anterior' => $estadoEntrega,
+                    'estado_nuevo' => 'CANCELADO',
+                    'fechaintento' => $ahora,
+                    'fechareprogramada' => null,
+                    'created_at' => $ahora,
+                ])) {
+                    throw new \RuntimeException('No se pudo registrar la cancelación de la entrega.');
+                }
             }
 
             $estadoCancelado = $db->query(
@@ -603,7 +642,7 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('Los pagos superan el total de la venta. Revisa el cobro antes de anular.');
             }
 
-            $ahora = date('Y-m-d H:i:s');
+            // $ahora ya definido al cancelar entrega si aplicó
 
             foreach ($series as $serie) {
                 $actualizado = $db->table('series')
