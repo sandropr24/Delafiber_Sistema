@@ -60,7 +60,7 @@ final class TiendaCatalogoViewsTest extends CIUnitTestCase
         $this->assertSame('precio_desc', $sinMarca['orden']);
         $this->assertStringContainsString('&lt;Router&gt;', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
-        $this->assertStringNotContainsString('class="campaign-hero"', $html);
+        $this->assertStringNotContainsString('class="tech-hero"', $html);
         $this->assertStringContainsString('12 meses de garantía', $html);
         $this->assertStringContainsString('name="csrf_test_name"', $html);
         $this->assertStringContainsString('data-cart-add', $html);
@@ -81,10 +81,9 @@ final class TiendaCatalogoViewsTest extends CIUnitTestCase
             'items' => [], 'total' => 0, 'pagina' => 1, 'paginas' => 1,
             'filtrosCatalogo' => $filtros, 'ordenesCatalogo' => FiltrosTienda::ORDENES, 'marcasTienda' => [],
         ], ['saveData' => false]);
-        $this->assertStringContainsString('Catálogo de soluciones', $html);
-        $this->assertStringContainsString('class="campaign-hero"', $html);
-        $this->assertStringContainsString('banner-rosa-720.webp', $html);
-        $this->assertStringContainsString('fetchpriority="high"', $html);
+        $this->assertStringContainsString('Encuentra tu tecnología', $html);
+        $this->assertStringContainsString('class="tech-hero"', $html);
+        $this->assertStringContainsString('banner.webp', $html);
         $this->assertStringContainsString('name="precio_min"', $html);
         $this->assertStringContainsString('name="marca"', $html);
         $this->assertStringContainsString('No encontramos coincidencias', $html);

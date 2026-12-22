@@ -49,10 +49,8 @@
             <h1><?= esc($producto['nombre']) ?></h1>
             <?php if ($esServicio): ?>
                 <span class="availability-note is-service">Atención sujeta a coordinación</span>
-            <?php elseif ($disponible): ?>
-                <span class="availability-note is-available">En stock / Disponible</span>
             <?php else: ?>
-                <span class="availability-note is-out-of-stock">Agotado</span>
+                <span class="availability-note">Disponibilidad por confirmar</span>
             <?php endif; ?>
             <p class="lead"><?= nl2br(esc($producto['descripcion'] ?: 'Consulta disponibilidad y condiciones con nuestro equipo.')) ?></p>
             <dl class="spec-list compact-spec-list">
@@ -121,7 +119,7 @@
                         <ul class="component-list">
                             <?php foreach ($componentes as $componente): ?>
                                 <li>
-                                    <div><span class="component-type"><?= $componente['tipo'] === 'SERVICIO' ? 'Servicio' : 'Equipo / material' ?></span><a href="<?= base_url('producto/' . (int) $componente['idproducto']) ?>"><?= esc($componente['nombre']) ?></a><?php if (!empty($componente['modelo'])): ?><small>Modelo: <?= esc($componente['modelo']) ?></small><?php endif; ?><?php if ($componente['tipo'] === 'PRODUCTO' && (int) $componente['garantiameses'] > 0): ?><small>Garantía: <?= (int) $componente['garantiameses'] ?> <?= (int) $componente['garantiameses'] === 1 ? 'mes' : 'meses' ?></small><?php endif; ?></div><strong><?= esc(\App\Services\TiendaCarritoService::formatearCantidad($componente['cantidad'], $componente['unidad'] ?? null)) ?><small><?= esc($componente['unidad'] ?: 'unidad') ?></small></strong>
+                                    <div><span class="component-type"><?= $componente['tipo'] === 'SERVICIO' ? 'Servicio' : 'Equipo / material' ?></span><a href="<?= base_url('producto/' . (int) $componente['idproducto']) ?>"><?= esc($componente['nombre']) ?></a><?php if (!empty($componente['modelo'])): ?><small>Modelo: <?= esc($componente['modelo']) ?></small><?php endif; ?><?php if ($componente['tipo'] === 'PRODUCTO' && (int) $componente['garantiameses'] > 0): ?><small>Garantía: <?= (int) $componente['garantiameses'] ?> <?= (int) $componente['garantiameses'] === 1 ? 'mes' : 'meses' ?></small><?php endif; ?></div><strong><?= esc(preg_replace('/\.00$|(\.\d)0$/', '$1', \App\Services\TiendaCarritoService::formatearCantidad($componente['cantidad'], $componente['unidad'] ?? null))) ?><small><?= esc($componente['unidad'] ?: 'unidad') ?></small></strong>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

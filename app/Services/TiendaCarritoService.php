@@ -25,7 +25,9 @@ class TiendaCarritoService
     public static function formatearCantidad($valor, ?string $unidad): string
     {
         $esMetro = in_array(mb_strtoupper(trim((string) $unidad)), self::UNIDADES_FRACCIONABLES, true);
-        return number_format((float) $valor, $esMetro ? 2 : 0, '.', '');
+        $cantidad = number_format((float) $valor, $esMetro ? 2 : 0, '.', '');
+
+        return $cantidad;
     }
 
     /** Prepara el nuevo carrito sin escribir sesión, stock ni pedidos. */
