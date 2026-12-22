@@ -7,6 +7,7 @@ $puedeCerrarAdmin = $puedeCerrarAdmin ?? false;
 $movimientos = $movimientos ?? [];
 $medios = $medios ?? [];
 $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
+$mostrarResultados = $mostrarResultados ?? (!$estaAbierta && session('rol') === 'Administrador');
 ?>
 <div class="container-fluid df-page">
     <div class="df-page-heading d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -57,10 +58,17 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
         </div>
     <?php endif; ?>
 
-    <div class="alert alert-info py-2 small">
-        <i class="bi bi-info-circle me-1"></i>
-        El esperado incluye el efectivo inicial, los cobros y los movimientos registrados. Los reembolsos y demás egresos se descuentan del medio correspondiente. Los pagos históricos sin apertura no se asignan automáticamente.
-    </div>
+    <?php if ($estaAbierta): ?>
+        <div class="alert alert-info py-2 small">
+            <i class="bi bi-eye-slash me-1"></i>
+            <strong>Conteo ciego:</strong> ingresa el dinero físico contado por cada medio de pago. El servidor calculará el saldo esperado y las diferencias al confirmar el cierre.
+        </div>
+    <?php elseif ($mostrarResultados): ?>
+        <div class="alert alert-info py-2 small">
+            <i class="bi bi-info-circle me-1"></i>
+            El esperado incluye el efectivo inicial, los cobros y los movimientos registrados. Los reembolsos y demás egresos se descuentan del medio correspondiente. Los pagos históricos sin apertura no se asignan automáticamente.
+        </div>
+    <?php endif; ?>
 
     <?php if ($puedeOperar): ?>
         <form method="post" action="<?= base_url('admin/caja/movimiento/' . $id) ?>" class="card mb-4">
@@ -126,27 +134,31 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
                 <thead class="table-light">
                     <tr>
                         <th>Medio</th>
-                        <th class="text-end">Esperado</th>
+                        <?php if ($mostrarResultados): ?>
+                            <th class="text-end">Esperado</th>
+                        <?php endif; ?>
                         <th class="text-end" style="width: 190px;">Contado</th>
-                        <th class="text-end" style="width: 160px;">Diferencia</th>
+                        <?php if ($mostrarResultados): ?>
+                            <th class="text-end" style="width: 160px;">Diferencia</th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($arqueo as $fila): ?>
-                        <?php $esperado = (float) $fila['montoesperado']; ?>
                         <tr>
                             <td class="fw-semibold"><?= esc($fila['tipopago']) ?></td>
-                            <td class="text-end">S/ <?= number_format($esperado, 2) ?></td>
+                            <?php if ($mostrarResultados): ?>
+                                <td class="text-end">S/ <?= number_format((float) ($fila['montoesperado'] ?? 0), 2) ?></td>
+                            <?php endif; ?>
                             <td class="text-end">
                                 <?php if ($puedeCerrar || $puedeCerrarAdmin): ?>
                                     <div class="input-group input-group-sm justify-content-end">
                                         <span class="input-group-text">S/</span>
                                         <input aria-label="Monto contado en <?= esc($fila['tipopago'], 'attr') ?>"
-                                            class="form-control text-end fw-semibold input-contado"
+                                            class="form-control text-end fw-semibold"
                                             style="max-width: 130px;"
                                             type="number"
                                             name="contados[<?= (int) $fila['idtipopago'] ?>]"
-                                            data-esperado="<?= $esperado ?>"
                                             min="0" max="99999999.99" step="0.01" placeholder="0.00" required
                                             value="<?= esc(old('contados.' . $fila['idtipopago'], ''), 'attr') ?>">
                                     </div>
@@ -156,16 +168,18 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td class="text-end fw-bold celda-diferencia">
-                                <?php if (isset($fila['diferencia'])): ?>
-                                    <?php $dif = (float) $fila['diferencia']; ?>
-                                    <span class="<?= $dif < 0 ? 'text-danger' : ($dif > 0 ? 'text-primary' : 'text-success') ?>">
-                                        <?= ($dif > 0 ? '+' : '') . 'S/ ' . number_format($dif, 2) ?>
-                                    </span>
-                                <?php else: ?>
-                                    <span class="text-muted fw-normal small">Al cerrar</span>
-                                <?php endif; ?>
-                            </td>
+                            <?php if ($mostrarResultados): ?>
+                                <td class="text-end fw-bold">
+                                    <?php if (isset($fila['diferencia'])): ?>
+                                        <?php $dif = (float) $fila['diferencia']; ?>
+                                        <span class="<?= $dif < 0 ? 'text-danger' : ($dif > 0 ? 'text-primary' : 'text-success') ?>">
+                                            <?= ($dif > 0 ? '+' : '') . 'S/ ' . number_format($dif, 2) ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="text-muted fw-normal small">—</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -178,7 +192,7 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
                     <div class="row g-3 align-items-end">
                         <div class="col-md-8">
                             <label for="observacion" class="form-label small fw-semibold">
-                                Observación <?= $puedeCerrarAdmin ? '(motivo obligatorio del cierre administrativo)' : '(obligatoria si hay diferencias)' ?>
+                                Observación <?= $puedeCerrarAdmin ? '(motivo obligatorio del cierre administrativo)' : '(obligatoria si el servidor detecta diferencias al cerrar)' ?>
                             </label>
                             <input id="observacion" name="observacion" class="form-control"
                                 placeholder="Ingresa una observación o el motivo si existe diferencia..."
@@ -307,30 +321,4 @@ $estaAbierta = strtoupper(trim($apertura['estado'])) === 'ABIERTA';
         </div>
     </div>
 </div>
-
-<script {csp-script-nonce}>
-    document.querySelectorAll('.input-contado').forEach(input => {
-        input.addEventListener('input', () => {
-            const fila = input.closest('tr');
-            const celdaDif = fila.querySelector('.celda-diferencia');
-            const esperado = parseFloat(input.dataset.esperado) || 0;
-
-            if (input.value === '') {
-                celdaDif.innerHTML = '<span class="text-muted fw-normal small">Al cerrar</span>';
-                return;
-            }
-
-            const contado = parseFloat(input.value) || 0;
-            const dif = +(contado - esperado).toFixed(2);
-
-            if (dif === 0) {
-                celdaDif.innerHTML = '<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>S/ 0.00</span>';
-            } else if (dif > 0) {
-                celdaDif.innerHTML = `<span class="text-primary">+S/ ${dif.toFixed(2)}</span>`;
-            } else {
-                celdaDif.innerHTML = `<span class="text-danger">-S/ ${Math.abs(dif).toFixed(2)}</span>`;
-            }
-        });
-    });
-</script>
 <?= $this->endSection() ?>

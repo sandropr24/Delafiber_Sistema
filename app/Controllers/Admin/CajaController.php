@@ -93,9 +93,15 @@ class CajaController extends BaseController
         $pagos = $servicio->pagos($id);
         $movimientos = $servicio->movimientos($id);
         $actual = $servicio->usuario($this->usuario());
-        $arqueo = $apertura['estado'] === 'ABIERTA'
-            ? ArqueoCaja::calcular($db->table('tipospago')->orderBy('idtipopago')->get()->getResultArray(), $pagos, $apertura['montoinicial'], $movimientos)
-            : $db->table('cierrecaja_detalle cd')->select('cd.*, tp.tipopago')->join('tipospago tp', 'tp.idtipopago = cd.idtipopago')->where('cd.idapertura', $id)->orderBy('cd.idtipopago')->get()->getResultArray();
+        $esAdmin = $actual['rol'] === 'Administrador';
+        $estaAbierta = $apertura['estado'] === 'ABIERTA';
+        $mostrarResultados = !$estaAbierta && $esAdmin;
+        if ($estaAbierta) {
+            $arqueo = $db->table('tipospago')->select('idtipopago, tipopago')->orderBy('idtipopago')->get()->getResultArray();
+        } else {
+            $campos = $esAdmin ? 'cd.*, tp.tipopago' : 'cd.idtipopago, tp.tipopago, cd.montocontado, cd.observacion';
+            $arqueo = $db->table('cierrecaja_detalle cd')->select($campos)->join('tipospago tp', 'tp.idtipopago = cd.idtipopago')->where('cd.idapertura', $id)->orderBy('cd.idtipopago')->get()->getResultArray();
+        }
         return view('caja/detalles', [
             'titulo' => 'Apertura #' . $id,
             'apertura' => $apertura,
@@ -103,9 +109,10 @@ class CajaController extends BaseController
             'movimientos' => $movimientos,
             'medios' => $db->table('tipospago')->where('estado', 1)->orderBy('idtipopago')->get()->getResultArray(),
             'arqueo' => $arqueo,
-            'puedeCerrar' => $apertura['estado'] === 'ABIERTA' && (int) $apertura['idusuario'] === $this->usuario(),
-            'puedeOperar' => $apertura['estado'] === 'ABIERTA' && (int) $apertura['idusuario'] === $this->usuario(),
-            'puedeCerrarAdmin' => $apertura['estado'] === 'ABIERTA' && $actual['rol'] === 'Administrador' && (int) $apertura['idusuario'] !== $this->usuario(),
+            'mostrarResultados' => $mostrarResultados,
+            'puedeCerrar' => $estaAbierta && (int) $apertura['idusuario'] === $this->usuario(),
+            'puedeOperar' => $estaAbierta && (int) $apertura['idusuario'] === $this->usuario(),
+            'puedeCerrarAdmin' => $estaAbierta && $esAdmin && (int) $apertura['idusuario'] !== $this->usuario(),
         ]);
     }
 
