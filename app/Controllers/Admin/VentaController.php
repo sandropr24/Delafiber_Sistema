@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Services\VentaService;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 class VentaController extends BaseController
 {
@@ -15,7 +16,7 @@ class VentaController extends BaseController
             if ($filtros[$fecha] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $filtros[$fecha])) $filtros[$fecha] = '';
         }
 
-        return view('ventas/index', (new VentaService())->historial($filtros, $puedeAutorizar));
+        return view('ventas/index', (new VentaService())->historial($filtros, $puedeAutorizar, (int) session('idusuario')));
     }
 
     public function cuotas()
@@ -24,7 +25,7 @@ class VentaController extends BaseController
         if (!in_array($estado, ['VENCIDA', 'PENDIENTE', 'PAGADA', 'TODAS'], true)) $estado = 'VENCIDA';
         $q = mb_substr(trim((string) $this->request->getGet('q')), 0, 100);
 
-        return view('ventas/cuotas', (new VentaService())->carteraCuotas($estado, $q));
+        return view('ventas/cuotas', (new VentaService())->carteraCuotas($estado, $q, (int) session('idusuario')));
     }
 
     public function crear()
@@ -154,10 +155,10 @@ class VentaController extends BaseController
 
     public function detalles($idventa)
     {
-        $data = (new VentaService())->obtenerDetalle((int) $idventa);
+        $data = (new VentaService())->obtenerDetalle((int) $idventa, (int) session('idusuario'));
 
         if ($data === null) {
-            return redirect()->to(base_url('admin/ventas'))->with('error', 'La venta solicitada no existe.');
+            throw PageNotFoundException::forPageNotFound();
         }
 
         return view('ventas/detalles', $data);

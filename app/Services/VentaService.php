@@ -36,14 +36,14 @@ class VentaService
         return $this->registro->registrarServicio($orden, $materiales, $datos, $total, $usuario, $token, $incluirServicio);
     }
 
-    public function historial(array $filtros, bool $puedeAutorizar): array
+    public function historial(array $filtros, bool $puedeAutorizar, int $idUsuario = 0): array
     {
-        return $this->consultas->historial($filtros, $puedeAutorizar);
+        return $this->consultas->historial($filtros, $puedeAutorizar, $idUsuario);
     }
 
-    public function carteraCuotas(string $estado, string $q): array
+    public function carteraCuotas(string $estado, string $q, int $idUsuario = 0): array
     {
-        return $this->consultas->carteraCuotas($estado, $q);
+        return $this->consultas->carteraCuotas($estado, $q, $idUsuario);
     }
 
     public function prepararFormulario(int $idUsuario, int $idPedido, int $idCotizacion, bool $desdePedido, bool $desdeCotizacion): array
@@ -51,9 +51,9 @@ class VentaService
         return $this->consultas->prepararFormulario($idUsuario, $idPedido, $idCotizacion, $desdePedido, $desdeCotizacion);
     }
 
-    public function obtenerDetalle(int $idventa): ?array
+    public function obtenerDetalle(int $idventa, int $idUsuario = 0): ?array
     {
-        return $this->consultas->obtenerDetalle($idventa);
+        return $this->consultas->obtenerDetalle($idventa, $idUsuario);
     }
 
     public function registrar($dataVenta, $detalles, $pagos, $entrega = null, array $archivosVoucher = []): bool

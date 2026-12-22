@@ -6,6 +6,7 @@ use App\Controllers\BaseController;
 use App\Models\VentaModel;
 use App\Models\DetVentaModel;
 use App\Models\PagoVentaModel;
+use App\Services\PermissionService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -33,8 +34,8 @@ class NotaVentaPdfController extends BaseController
             ->where('ventas.idventa', $idventa)
             ->first();
 
-        if (!$venta) {
-            throw PageNotFoundException::forPageNotFound('La venta no existe.');
+        if (!$venta || !(new PermissionService())->canViewSalesLocation((int) session('idusuario'), (int) ($venta['idlocal'] ?? 0))) {
+            throw PageNotFoundException::forPageNotFound();
         }
 
         if (!empty($venta['fechaanulacion'])) {

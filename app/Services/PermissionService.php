@@ -41,6 +41,66 @@ class PermissionService
             ->countAllResults() > 0;
     }
 
+    public function canViewSalesLocation(int $idUsuario, int $idLocal): bool
+    {
+        if ($idUsuario < 1 || $idLocal < 1) {
+            return false;
+        }
+        $rol = $this->activeRole($idUsuario);
+        if ($rol === 'Administrador') {
+            return true;
+        }
+        if ($rol !== 'Vendedor') {
+            return false;
+        }
+
+        return $this->canUseLocation($idUsuario, $idLocal);
+    }
+
+    /**
+     * NULL habilita lectura global (Administrador).
+     * Array vacío bloquea lectura (sin acceso, sin locales o tabla usuario_local ausente).
+     *
+     * @return list<int>|null
+     */
+    public function salesLocationIds(int $idUsuario): ?array
+    {
+        if ($idUsuario < 1) {
+            return [];
+        }
+        $rol = $this->activeRole($idUsuario);
+        if ($rol === 'Administrador') {
+            return null;
+        }
+        if ($rol !== 'Vendedor' || !$this->db->tableExists('usuario_local')) {
+            return [];
+        }
+
+        return array_values(array_unique(array_map(
+            'intval',
+            array_column(
+                $this->db->table('usuario_local')->select('idlocal')->where('idusuario', $idUsuario)->get()->getResultArray(),
+                'idlocal'
+            )
+        )));
+    }
+
+    private function activeRole(int $idUsuario): ?string
+    {
+        if (!$this->db->tableExists('usuarios') || !$this->db->tableExists('roles')) {
+            return null;
+        }
+        $rol = $this->db->table('usuarios u')
+            ->select('r.rol')
+            ->join('roles r', 'r.idrol = u.idrol')
+            ->where('u.idusuario', $idUsuario)
+            ->where('u.estado', 1)
+            ->get()
+            ->getRow('rol');
+
+        return is_string($rol) ? $rol : null;
+    }
+
     public function canAccessService(int $usuario, array $orden): bool
     {
         if (!$this->can($usuario, 'servicios.ver')) return false;

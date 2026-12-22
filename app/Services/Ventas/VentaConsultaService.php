@@ -16,19 +16,40 @@ use App\Models\TipoPagoModel;
 use App\Models\VentaModel;
 use App\Services\CajaService;
 use App\Services\CobroPosteriorService;
+use App\Services\PermissionService;
 use App\Services\VentaAnulacionService;
 use App\Services\VentaEstadoInicial;
 use CodeIgniter\Database\BaseConnection;
 
 final class VentaConsultaService
 {
-    public function __construct(private BaseConnection $db, private StockSerieService $stock)
+    private PermissionService $permisos;
+
+    public function __construct(private BaseConnection $db, private StockSerieService $stock, ?PermissionService $permisos = null)
     {
+        $this->permisos = $permisos ?? new PermissionService($db);
     }
 
-    public function historial(array $filtros, bool $puedeAutorizar): array
+    /**
+     * @param list<int>|null $locales
+     */
+    private function aplicarAlcanceLocal(object $builder, ?array $locales, string $columna): void
     {
+        if ($locales === null) {
+            return;
+        }
+        if ($locales === []) {
+            $builder->where('1 = 0', null, false);
+            return;
+        }
+        $builder->whereIn($columna, $locales);
+    }
+
+    public function historial(array $filtros, bool $puedeAutorizar, int $idUsuario = 0): array
+    {
+        $locales = $this->permisos->salesLocationIds($idUsuario);
         $ventaModel = model(VentaModel::class);
+        $this->aplicarAlcanceLocal($ventaModel, $locales, 'ventas.idlocal');
         if ($filtros['q'] !== '') {
             $ventaModel->groupStart()->like('personas.nombres', $filtros['q'])->orLike('personas.apellidos', $filtros['q'])->orLike('personas.razonsocial', $filtros['q'])->orLike('personas.numerodoc', $filtros['q'])->orLike('ventas.numero', $filtros['q'])->groupEnd();
         }
@@ -38,31 +59,55 @@ final class VentaConsultaService
         if ($filtros['estado'] === 'ANULADA') $ventaModel->where('ventas.fechaanulacion IS NOT NULL', null, false);
         if (ctype_digit($filtros['vendedor'])) $ventaModel->where('ventas.idvendedor', (int) $filtros['vendedor']);
 
-        $solicitudes = $puedeAutorizar ? $this->db->table('solicitudes_anulacion s')
-            ->select('s.idsolicitud, s.idventa, s.motivo, s.fecha_solicitud, v.numero, v.serie')->join('ventas v', 'v.idventa = s.idventa')
-            ->where('s.estado', 'PENDIENTE')->orderBy('s.fecha_solicitud', 'ASC')->get()->getResultArray() : [];
+        $solicitudes = [];
+        if ($puedeAutorizar) {
+            $solicitudesBuilder = $this->db->table('solicitudes_anulacion s')
+                ->select('s.idsolicitud, s.idventa, s.motivo, s.fecha_solicitud, v.numero, v.serie')->join('ventas v', 'v.idventa = s.idventa')
+                ->where('s.estado', 'PENDIENTE');
+            $this->aplicarAlcanceLocal($solicitudesBuilder, $locales, 'v.idlocal');
+            $solicitudes = $solicitudesBuilder->orderBy('s.fecha_solicitud', 'ASC')->get()->getResultArray();
+        }
+
+        if ($locales === null) {
+            $vendedores = $this->db->table('usuarios')->select('idusuario, nombreusuario')->orderBy('nombreusuario')->get()->getResultArray();
+        } elseif ($locales === []) {
+            $vendedores = [];
+        } else {
+            $vendedores = $this->db->table('usuarios u')->select('u.idusuario, u.nombreusuario')->distinct()
+                ->join('usuario_local ul', 'ul.idusuario = u.idusuario')->whereIn('ul.idlocal', $locales)
+                ->orderBy('u.nombreusuario')->get()->getResultArray();
+        }
+
+        $cuotasVencidasBuilder = $this->db->table('cuotas c')->join('ventas v', 'v.idventa = c.idventa')->where('v.fechaanulacion', null)->where('c.estado !=', 'PAGADA')->where('c.fechavencimiento <', date('Y-m-d'));
+        $this->aplicarAlcanceLocal($cuotasVencidasBuilder, $locales, 'v.idlocal');
 
         return [
             'titulo' => 'Historial de Ventas', 'filtros' => $filtros,
-            'vendedores' => $this->db->table('usuarios')->select('idusuario, nombreusuario')->orderBy('nombreusuario')->get()->getResultArray(),
+            'vendedores' => $vendedores,
             'ventas' => $ventaModel->select('ventas.*, IF(personas.tipopersona = "NATURAL", TRIM(CONCAT(COALESCE(personas.nombres, ""), " ", COALESCE(personas.apellidos, ""))), COALESCE(personas.razonsocial, "")) as cliente, locales.nombrelocal as local, vendedor.nombreusuario AS vendedor, (SELECT e.estado FROM entregas e WHERE e.idventa = ventas.idventa ORDER BY e.identrega DESC LIMIT 1) AS estadoentrega')
                 ->join('personas', 'personas.idpersona = ventas.idcliente', 'left')->join('locales', 'locales.idlocal = ventas.idlocal', 'left')
                 ->join('usuarios vendedor', 'vendedor.idusuario = ventas.idvendedor', 'left')->orderBy('ventas.fecha', 'DESC')->orderBy('ventas.idventa', 'DESC')->paginate(25, 'ventas'),
             'pager' => $ventaModel->pager, 'solicitudesPendientes' => $solicitudes, 'puedeAutorizar' => $puedeAutorizar,
-            'cuotasVencidas' => (int) $this->db->table('cuotas c')->join('ventas v', 'v.idventa = c.idventa')->where('v.fechaanulacion', null)->where('c.estado !=', 'PAGADA')->where('c.fechavencimiento <', date('Y-m-d'))->countAllResults(),
+            'cuotasVencidas' => (int) $cuotasVencidasBuilder->countAllResults(),
         ];
     }
 
-    public function carteraCuotas(string $estado, string $q): array
+    public function carteraCuotas(string $estado, string $q, int $idUsuario = 0): array
     {
+        $locales = $this->permisos->salesLocationIds($idUsuario);
         $consulta = $this->db->table('cuotas c')->select("c.*, v.serie, v.numero, v.fecha AS fechaventa, v.total, COALESCE(NULLIF(p.razonsocial, ''), CONCAT_WS(' ', p.nombres, p.apellidos)) AS cliente, p.numerodoc, DATEDIFF(CURDATE(), c.fechavencimiento) AS diasvencida", false)
             ->join('ventas v', 'v.idventa = c.idventa')->join('personas p', 'p.idpersona = v.idcliente')->where('v.formapago', 'CUOTAS')->where('v.fechaanulacion', null);
+        $this->aplicarAlcanceLocal($consulta, $locales, 'v.idlocal');
         if ($estado === 'VENCIDA') $consulta->where('c.estado !=', 'PAGADA')->where('c.fechavencimiento <', date('Y-m-d'));
         elseif ($estado === 'PENDIENTE') $consulta->where('c.estado !=', 'PAGADA')->where('c.fechavencimiento >=', date('Y-m-d'));
         elseif ($estado === 'PAGADA') $consulta->where('c.estado', 'PAGADA');
         if ($q !== '') $consulta->groupStart()->like('v.numero', $q)->orLike('v.serie', $q)->orLike('p.numerodoc', $q)->orLike('p.nombres', $q)->orLike('p.apellidos', $q)->orLike('p.razonsocial', $q)->groupEnd();
         $cuotas = $consulta->orderBy('c.fechavencimiento', 'ASC')->orderBy('c.idventa')->orderBy('c.nrocuota')->limit(500)->get()->getResultArray();
-        $base = fn () => $this->db->table('cuotas c')->select('COUNT(*) AS cantidad, COALESCE(SUM(c.monto - c.montopagado), 0) AS monto', false)->join('ventas v', 'v.idventa = c.idventa')->where('v.formapago', 'CUOTAS')->where('v.fechaanulacion', null)->where('c.estado !=', 'PAGADA');
+        $base = function () use ($locales) {
+            $builder = $this->db->table('cuotas c')->select('COUNT(*) AS cantidad, COALESCE(SUM(c.monto - c.montopagado), 0) AS monto', false)->join('ventas v', 'v.idventa = c.idventa')->where('v.formapago', 'CUOTAS')->where('v.fechaanulacion', null)->where('c.estado !=', 'PAGADA');
+            $this->aplicarAlcanceLocal($builder, $locales, 'v.idlocal');
+            return $builder;
+        };
         $pendientes = $base()->get()->getRowArray();
         $vencidas = $base()->where('c.fechavencimiento <', date('Y-m-d'))->get()->getRowArray();
         return compact('cuotas', 'estado', 'q', 'pendientes', 'vencidas') + ['titulo' => 'Cartera de cuotas'];
@@ -134,11 +179,11 @@ final class VentaConsultaService
         ]];
     }
 
-    public function obtenerDetalle(int $idventa): ?array
+    public function obtenerDetalle(int $idventa, int $idUsuario = 0): ?array
     {
         $venta = model(VentaModel::class)->select('ventas.*, IF(personas.tipopersona = "NATURAL", TRIM(CONCAT(COALESCE(personas.nombres, ""), " ", COALESCE(personas.apellidos, ""))), COALESCE(personas.razonsocial, "")) as cliente, personas.numerodoc, locales.nombrelocal as local')
             ->join('personas', 'personas.idpersona = ventas.idcliente', 'left')->join('locales', 'locales.idlocal = ventas.idlocal', 'left')->where('ventas.idventa', $idventa)->first();
-        if (!$venta) return null;
+        if (!$venta || !$this->permisos->canViewSalesLocation($idUsuario, (int) ($venta['idlocal'] ?? 0))) return null;
         $detalles = model(DetVentaModel::class)->select('detventa.*, productos.nombre as producto, productos.controlaserie, productos.controlastock, productos.tipo')->join('productos', 'productos.idproducto = detventa.idproducto', 'left')->where('detventa.idventa', $idventa)->findAll();
         $pagos = model(PagoVentaModel::class)->select('pagoventa.*, tipospago.tipopago, cb.banco, cb.numerocuenta')->join('tipospago', 'tipospago.idtipopago = pagoventa.idtipopago', 'left')->join('cuentasbancarias cb', 'cb.idcuenta = pagoventa.idcuenta', 'left')->where('pagoventa.idventa', $idventa)->findAll();
         $entrega = $this->db->table('entregas')->select('identrega, estado, tipoentrega, fechaencamino, fechaentrega, idtecnico, cobrocontraentrega')->where('idventa', $idventa)->get()->getRowArray();
