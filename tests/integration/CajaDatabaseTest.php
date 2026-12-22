@@ -116,4 +116,118 @@ final class CajaDatabaseTest extends CIUnitTestCase
         $this->assertSame(7, (int) $cierre['idadministrador']);
         $this->assertStringContainsString('Usuario ausente', $cierre['observacion']);
     }
+
+    public function testConteoCiegoSeguridadCierreYNoModificacionPosterior(): void
+    {
+        $this->conexion->table('roles')->insert(['idrol' => 2, 'rol' => 'Vendedor']);
+        $this->conexion->table('usuarios')->insertBatch([
+            ['idusuario' => 10, 'idrol' => 2, 'estado' => 1, 'nombreusuario' => 'Vendedor1'],
+            ['idusuario' => 11, 'idrol' => 2, 'estado' => 1, 'nombreusuario' => 'Vendedor2'],
+        ]);
+        $this->conexion->table('usuario_local')->insertBatch([
+            ['idusuario' => 10, 'idlocal' => 2],
+            ['idusuario' => 11, 'idlocal' => 2],
+        ]);
+
+        $id = $this->servicio->abrir(8, '100.00', 10);
+        $this->conexion->table('pagoventa')->insert([
+            'idpagoventa' => 10, 'idapertura' => $id, 'idtipopago' => 1, 'monto' => '45.50',
+        ]);
+
+        // Otro vendedor no puede cerrar la caja de vendedor 10.
+        try {
+            $this->servicio->cerrar($id, [1 => '145.50', 2 => '0.00'], '', 11);
+            $this->fail('Un vendedor no debe cerrar la caja de otro.');
+        } catch (InvalidArgumentException) {
+            $this->assertSame('ABIERTA', $this->conexion->table('aperturacaja')->where('idapertura', $id)->get()->getRow('estado'));
+            $this->assertSame(0, $this->conexion->table('cierrecaja_detalle')->where('idapertura', $id)->countAllResults());
+        }
+
+        // El servidor ignora montoesperado del cliente, registra contado, diferencia y conserva responsable original.
+        $this->servicio->cerrar($id, [1 => '140.00', 2 => '0.00', 'montoesperado' => '9999.00'], 'Faltante detectado', 10);
+        $apertura = $this->conexion->table('aperturacaja')->where('idapertura', $id)->get()->getRowArray();
+        $this->assertSame('CERRADA', $apertura['estado']);
+        $this->assertSame(10, (int) $apertura['idusuario']);
+        $this->assertNotEmpty($apertura['fechacierre']);
+
+        $detEfectivo = $this->conexion->table('cierrecaja_detalle')->where('idapertura', $id)->where('idtipopago', 1)->get()->getRowArray();
+        $this->assertEquals(145.5, (float) $detEfectivo['montoesperado']);
+        $this->assertEquals(140.0, (float) $detEfectivo['montocontado']);
+        $this->assertEquals(-5.5, (float) $detEfectivo['diferencia']);
+
+        // Un segundo cierre no duplica registros.
+        try {
+            $this->servicio->cerrar($id, [1 => '140.00', 2 => '0.00'], 'Faltante detectado', 10);
+            $this->fail('No debe permitir un segundo cierre.');
+        } catch (InvalidArgumentException) {
+            $this->assertSame(2, $this->conexion->table('cierrecaja_detalle')->where('idapertura', $id)->countAllResults());
+        }
+
+        // No permite registrar movimientos después del cierre.
+        try {
+            $this->servicio->registrarMovimiento($id, 1, 'INGRESO', 'APORTE', '10.00', 'Intento tardío', 10, str_repeat('c', 64));
+            $this->fail('No debe permitir movimientos en caja cerrada.');
+        } catch (InvalidArgumentException) {
+            $this->assertSame(0, $this->conexion->table('movimientos_caja')->where('idapertura', $id)->countAllResults());
+        }
+    }
+
+    public function testRestriccionesUnicasDeAperturaEnBaseDeDatos(): void
+    {
+        $this->conexion->table('roles')->insert(['idrol' => 2, 'rol' => 'Vendedor']);
+        $this->conexion->table('usuarios')->insertBatch([
+            ['idusuario' => 20, 'idrol' => 2, 'estado' => 1, 'nombreusuario' => 'VendedorA'],
+            ['idusuario' => 21, 'idrol' => 2, 'estado' => 1, 'nombreusuario' => 'VendedorB'],
+        ]);
+        $this->conexion->table('usuario_local')->insertBatch([
+            ['idusuario' => 20, 'idlocal' => 2],
+            ['idusuario' => 21, 'idlocal' => 2],
+        ]);
+        $this->conexion->table('cajas')->insert(['idcaja' => 9, 'idlocal' => 2, 'nombre' => 'Secundaria']);
+
+        // 1. Apertura normal.
+        $id1 = $this->servicio->abrir(8, '50.00', 20);
+        $this->assertGreaterThan(0, $id1);
+
+        // 2. Segunda apertura de la misma caja por otro usuario (SQL directo prueba la restricción física).
+        $falloCaja = false;
+        try {
+            $this->conexion->table('aperturacaja')->insert([
+                'idcaja' => 8, 'idusuario' => 21, 'fechaapertura' => date('Y-m-d H:i:s'),
+                'montoinicial' => '10.00', 'estado' => 'ABIERTA',
+            ]);
+        } catch (\CodeIgniter\Database\Exceptions\DatabaseException) {
+            $falloCaja = true;
+        }
+        $this->assertTrue($falloCaja, 'La BD debe impedir dos sesiones ABIERTA en la misma caja.');
+
+        // 3. Segunda apertura del mismo vendedor en otra caja (SQL directo prueba la restricción física).
+        $falloUsuario = false;
+        try {
+            $this->conexion->table('aperturacaja')->insert([
+                'idcaja' => 9, 'idusuario' => 20, 'fechaapertura' => date('Y-m-d H:i:s'),
+                'montoinicial' => '10.00', 'estado' => 'ABIERTA',
+            ]);
+        } catch (\CodeIgniter\Database\Exceptions\DatabaseException) {
+            $falloUsuario = true;
+        }
+        $this->assertTrue($falloUsuario, 'La BD debe impedir dos sesiones ABIERTA para el mismo usuario.');
+
+        // 4. Otro vendedor en otra caja: permitido.
+        $id2 = $this->servicio->abrir(9, '20.00', 21);
+        $this->assertGreaterThan(0, $id2);
+
+        // 5. Después de cerrar, el vendedor y la caja pueden volver a abrirse conservando el historial.
+        $this->servicio->cerrar($id1, [1 => '50.00', 2 => '0.00'], '', 20);
+        $id3 = $this->servicio->abrir(8, '75.00', 20);
+        $this->assertGreaterThan($id1, $id3);
+
+        // 6. Historial conservado (id1 CERRADA, id2 ABIERTA, id3 ABIERTA).
+        $this->assertSame(3, $this->conexion->table('aperturacaja')->countAllResults());
+        $this->assertSame('CERRADA', $this->conexion->table('aperturacaja')->where('idapertura', $id1)->get()->getRow('estado'));
+        $this->assertNull($this->conexion->table('aperturacaja')->where('idapertura', $id1)->get()->getRow('idcaja_abierta'));
+        $this->assertNull($this->conexion->table('aperturacaja')->where('idapertura', $id1)->get()->getRow('idusuario_abierto'));
+        $this->assertSame(8, (int) $this->conexion->table('aperturacaja')->where('idapertura', $id3)->get()->getRow('idcaja_abierta'));
+        $this->assertSame(20, (int) $this->conexion->table('aperturacaja')->where('idapertura', $id3)->get()->getRow('idusuario_abierto'));
+    }
 }
