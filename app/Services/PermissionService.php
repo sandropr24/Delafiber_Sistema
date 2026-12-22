@@ -50,7 +50,7 @@ class PermissionService
         if ($rol === 'Administrador') {
             return true;
         }
-        if ($rol !== 'Vendedor') {
+        if (!in_array($rol, ['Vendedor', 'Operador'], true)) {
             return false;
         }
 
@@ -72,7 +72,7 @@ class PermissionService
         if ($rol === 'Administrador') {
             return null;
         }
-        if ($rol !== 'Vendedor' || !$this->db->tableExists('usuario_local')) {
+        if (!in_array($rol, ['Vendedor', 'Operador'], true) || !$this->db->tableExists('usuario_local')) {
             return [];
         }
 

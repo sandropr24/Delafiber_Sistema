@@ -2,6 +2,7 @@
 
 use App\Controllers\Admin\Dashboard;
 use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Database\MySQLi\Builder as MySQLiBuilder;
 use CodeIgniter\Database\MySQLi\Connection;
 use CodeIgniter\Database\ResultInterface;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -95,5 +96,93 @@ final class DashboardVentasTest extends CIUnitTestCase
         $renderer->expects($this->once())->method('render')->with('dashboard/index')->willReturn('dashboard comprobado');
         Services::injectMock('renderer', $renderer);
         $this->assertSame('dashboard comprobado', (new Dashboard())->index());
+    }
+
+    public function testDashboardFiltraTodosLosIndicadoresPorLocal(): void
+    {
+        foreach ([
+            ['idUsuario' => 2, 'rol' => 'Vendedor', 'locales' => [5], 'esperado' => 'IN (5)'],
+            ['idUsuario' => 3, 'rol' => 'Vendedor', 'locales' => [], 'esperado' => '1 = 0'],
+            ['idUsuario' => 1, 'rol' => 'Administrador', 'locales' => null, 'esperado' => null],
+        ] as $caso) {
+            $builders = new \ArrayObject();
+            $db = $this->getMockBuilder(Connection::class)
+                ->disableOriginalConstructor()
+                ->onlyMethods(['table', 'query', 'connect', 'tableExists', 'escapeString'])
+                ->getMock();
+            $db->DBDriver = 'MySQLi';
+            $db->expects($this->never())->method('connect');
+            $db->method('tableExists')->willReturn(true);
+            $db->method('escapeString')->willReturnCallback(static fn ($s) => addslashes((string) $s));
+            $db->method('query')->willReturnCallback(function () {
+                $r = $this->createMock(ResultInterface::class);
+                $r->method('getRowArray')->willReturn(null);
+                $r->method('getResultArray')->willReturn([]);
+                return $r;
+            });
+
+            $db->method('table')->willReturnCallback(function (string $tabla) use ($db, $builders, $caso): MySQLiBuilder {
+                $fakeResult = $this->createMock(ResultInterface::class);
+                $fakeResult->method('getRow')->willReturnCallback(static function ($campo = null) use ($tabla, $caso) {
+                    return str_starts_with($tabla, 'usuarios') ? $caso['rol'] : null;
+                });
+                $fakeResult->method('getRowArray')->willReturn(['monto_hoy' => 0]);
+                $fakeResult->method('getResultArray')->willReturnCallback(static function () use ($tabla, $caso) {
+                    if ($tabla === 'usuario_local') {
+                        return array_map(static fn (int $id) => ['idlocal' => $id], $caso['locales'] ?? []);
+                    }
+                    return [];
+                });
+
+                $builder = new class($tabla, $db, $fakeResult) extends MySQLiBuilder {
+                    public function __construct($tableName, $db, private ResultInterface $fakeResult)
+                    {
+                        parent::__construct($tableName, $db);
+                    }
+
+                    public function get(?int $limit = null, int $offset = 0, bool $reset = true)
+                    {
+                        return $this->fakeResult;
+                    }
+
+                    public function countAllResults(bool $reset = true, bool $test = false)
+                    {
+                        return 0;
+                    }
+                };
+                $builders->append($builder);
+                return $builder;
+            });
+
+            (new ReflectionProperty(Database::class, 'instances'))->setValue(null, ['tests' => $db]);
+            $renderer = $this->getMockBuilder(View::class)->disableOriginalConstructor()->onlyMethods(['setData', 'render'])->getMock();
+            $renderer->method('setData')->willReturnSelf();
+            $renderer->method('render')->willReturn('ok');
+            Services::injectMock('renderer', $renderer);
+            session()->set('idusuario', $caso['idUsuario']);
+
+            (new Dashboard())->index();
+
+            $sqlsPorIndice = array_map(static fn (MySQLiBuilder $b) => $b->getCompiledSelect(false), $builders->getArrayCopy());
+            // Filtramos solo las consultas de indicadores (excluyendo usuarios, usuario_local y avisos de caja).
+            $indicadores = array_values(array_filter(
+                $sqlsPorIndice,
+                static fn (string $sql) => !str_contains($sql, 'FROM `usuarios`')
+                    && !str_contains($sql, 'FROM `usuario_local`')
+                    && !str_contains($sql, 'FROM `aperturacaja`')
+                    && !str_contains($sql, 'FROM `cajas`')
+                    && !str_contains($sql, 'FROM `productos`')
+            ));
+            $this->assertGreaterThanOrEqual(8, count($indicadores));
+            foreach ($indicadores as $sql) {
+                if ($caso['esperado'] === null) {
+                    $this->assertStringNotContainsString('idlocal` IN', $sql);
+                    $this->assertStringNotContainsString('1 = 0', $sql);
+                } else {
+                    $this->assertStringContainsString($caso['esperado'], $sql);
+                }
+            }
+        }
+        session()->remove('idusuario');
     }
 }

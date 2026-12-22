@@ -5,6 +5,7 @@ namespace App\Controllers\Admin;
 use App\Controllers\BaseController;
 use App\Models\EntregaModel;
 use App\Models\TecnicoModel;
+use App\Services\PermissionService;
 
 class EntregaController extends BaseController
 {
@@ -53,11 +54,28 @@ class EntregaController extends BaseController
         );
     }
 
+    /**
+     * @return list<int>|null
+     */
+    private function localesPermitidos($db = null): ?array
+    {
+        return (new PermissionService($db ?? \Config\Database::connect()))
+            ->salesLocationIds((int) session('idusuario'));
+    }
+
+    private function validarAccesoEntrega($db, array $entrega): bool
+    {
+        $venta = $db->table('ventas')->select('idlocal')->where('idventa', (int) ($entrega['idventa'] ?? 0))->get()->getRowArray();
+
+        return $venta !== null && (new PermissionService($db))
+            ->canViewSalesLocation((int) session('idusuario'), (int) ($venta['idlocal'] ?? 0));
+    }
+
     public function index()
     {
         return view('entregas/index', [
             'titulo'   => 'Gestión de Entregas y Logística de Campo',
-            'entregas' => $this->entregaModel->obtenerEntregasFiltradas(),
+            'entregas' => $this->entregaModel->obtenerEntregasFiltradas(null, null, null, $this->localesPermitidos()),
             'tecnicos' => $this->tecnicoModel->activos(),
         ]);
     }
@@ -83,7 +101,8 @@ class EntregaController extends BaseController
         $resultado = $this->entregaModel->obtenerEntregasFiltradas(
             $this->request->getGet('estado'),
             $this->request->getGet('idtecnico'),
-            $this->request->getGet('q')
+            $this->request->getGet('q'),
+            $this->localesPermitidos()
         );
 
         return $this->response->setJSON($resultado);
@@ -129,8 +148,12 @@ class EntregaController extends BaseController
                 [$idEntrega]
             )->getRowArray();
 
-            if (!$entrega) {
-                throw new \RuntimeException('Entrega no encontrada.');
+            if (!$entrega || !$this->validarAccesoEntrega($db, $entrega)) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'Entrega no encontrada.',
+                ]);
             }
 
             $transiciones = [
@@ -246,8 +269,9 @@ class EntregaController extends BaseController
         $db->transBegin();
         try {
             $entrega = $db->query('SELECT * FROM entregas WHERE identrega = ? FOR UPDATE', [$id])->getRowArray();
-            if (!$entrega) {
-                throw new \RuntimeException('Entrega no encontrada.');
+            if (!$entrega || !$this->validarAccesoEntrega($db, $entrega)) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Entrega no encontrada.']);
             }
             $anulable = (new \App\Services\VentaAnulacionService($db))->verificarAnulable((int) $entrega['idventa']);
             if (!$anulable['ok']) {
@@ -325,7 +349,11 @@ class EntregaController extends BaseController
         $db->transBegin();
         try {
             $entrega = $db->query('SELECT * FROM entregas WHERE identrega = ? FOR UPDATE', [$id])->getRowArray();
-            if (!$entrega || in_array($entrega['estado'], ['ENTREGADO', 'CANCELADO'], true)) {
+            if (!$entrega || !$this->validarAccesoEntrega($db, $entrega)) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Entrega no encontrada.']);
+            }
+            if (in_array($entrega['estado'], ['ENTREGADO', 'CANCELADO'], true)) {
                 throw new \RuntimeException('La entrega no existe o ya está cerrada.');
             }
             $actualizarEntrega = ['estado' => $estadoNuevo];
@@ -377,7 +405,12 @@ class EntregaController extends BaseController
             return $this->response->setStatusCode(400)->setJSON(['success' => false]);
         }
         $db = \Config\Database::connect();
-        if (!$db->table('entregas')->where('identrega', (int) $id)->countAllResults()) {
+        $entrega = $db->table('entregas e')
+            ->select('v.idlocal')
+            ->join('ventas v', 'v.idventa = e.idventa')
+            ->where('e.identrega', (int) $id)
+            ->get()->getRowArray();
+        if (!$entrega || !(new PermissionService($db))->canViewSalesLocation((int) session('idusuario'), (int) $entrega['idlocal'])) {
             return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Entrega no encontrada.']);
         }
         $registros = $db->table('entrega_incidencias ri')

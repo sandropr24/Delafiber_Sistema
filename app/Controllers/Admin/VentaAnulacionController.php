@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Services\CajaService;
+use App\Services\PermissionService;
 use App\Services\VentaAnulacionService;
 
 class VentaAnulacionController extends BaseController
@@ -70,13 +71,8 @@ class VentaAnulacionController extends BaseController
                 throw new \RuntimeException('La venta no existe o ya fue anulada.');
             }
 
-            if ($rol === 'Vendedor') {
-                $idLocalSession = (int) session()->get('idlocal');
-                $esPropia = (int) $venta['idvendedor'] === $idUsuario;
-                $esSuLocal = $idLocalSession > 0 && (int) $venta['idlocal'] === $idLocalSession;
-                if (!$esPropia && !$esSuLocal) {
-                    throw new \RuntimeException('Solo puedes solicitar la anulación de ventas propias o de tu local.');
-                }
+            if ($rol === 'Vendedor' && !(new PermissionService($db))->canViewSalesLocation($idUsuario, (int) $venta['idlocal'])) {
+                throw new \RuntimeException('Solo puedes solicitar la anulación de ventas de tus locales asignados.');
             }
 
             $anulable = (new VentaAnulacionService($db))->verificarAnulable($idVenta);

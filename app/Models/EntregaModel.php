@@ -24,7 +24,10 @@ class EntregaModel extends Model
     ];
     protected $useTimestamps    = false;
 
-    public function obtenerEntregasFiltradas($estado = null, $idtecnico = null, $q = null)
+    /**
+     * @param list<int>|null $locales NULL = global (Administrador); [] = sin acceso (1 = 0).
+     */
+    public function obtenerEntregasFiltradas($estado = null, $idtecnico = null, $q = null, ?array $locales = null)
     {
         $builder = $this->select('
                 entregas.*,
@@ -37,6 +40,12 @@ class EntregaModel extends Model
             ->join('ventas', 'ventas.idventa = entregas.idventa')
             ->join('personas', 'personas.idpersona = ventas.idcliente', 'left')
             ->join('tecnicos', 'tecnicos.idtecnico = entregas.idtecnico', 'left');
+
+        if ($locales === []) {
+            $builder->where('1 = 0', null, false);
+        } elseif ($locales !== null) {
+            $builder->whereIn('ventas.idlocal', $locales);
+        }
 
         if (!empty($estado)) {
             $builder->where('entregas.estado', $estado);

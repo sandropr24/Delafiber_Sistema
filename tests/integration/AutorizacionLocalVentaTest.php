@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\EntregaModel;
 use App\Models\VentaModel;
 use App\Services\CajaService;
 use App\Services\PermissionService;
@@ -63,15 +64,21 @@ final class AutorizacionLocalVentaTest extends CIUnitTestCase
             $db->table('roles')->insertBatch([
                 ['idrol' => 1, 'rol' => 'Administrador'],
                 ['idrol' => 2, 'rol' => 'Vendedor'],
+                ['idrol' => 3, 'rol' => 'Operador'],
             ]);
             $db->table('usuarios')->insertBatch([
                 ['idusuario' => 1, 'idrol' => 1, 'estado' => 1],
                 ['idusuario' => 2, 'idrol' => 2, 'estado' => 1],
                 ['idusuario' => 3, 'idrol' => 2, 'estado' => 1],
                 ['idusuario' => 4, 'idrol' => 1, 'estado' => 0],
+                ['idusuario' => 5, 'idrol' => 3, 'estado' => 1],
+                ['idusuario' => 6, 'idrol' => 3, 'estado' => 1],
             ]);
             $db->table('locales')->insertBatch([['idlocal' => 10], ['idlocal' => 20]]);
-            $db->table('usuario_local')->insert(['idusuario' => 2, 'idlocal' => 10]);
+            $db->table('usuario_local')->insertBatch([
+                ['idusuario' => 2, 'idlocal' => 10],
+                ['idusuario' => 5, 'idlocal' => 10],
+            ]);
 
             $permisos = new PermissionService($db);
 
@@ -89,6 +96,13 @@ final class AutorizacionLocalVentaTest extends CIUnitTestCase
             // Vendedor sin locales asignados: vacío, sin excepción.
             $this->assertFalse($permisos->canViewSalesLocation(3, 10));
             $this->assertSame([], $permisos->salesLocationIds(3));
+
+            // Operador A: solo local 10; Operador sin locales: vacío.
+            $this->assertTrue($permisos->canViewSalesLocation(5, 10));
+            $this->assertFalse($permisos->canViewSalesLocation(5, 20));
+            $this->assertSame([10], $permisos->salesLocationIds(5));
+            $this->assertFalse($permisos->canViewSalesLocation(6, 10));
+            $this->assertSame([], $permisos->salesLocationIds(6));
 
             // Usuario inactivo o id inválido.
             $this->assertFalse($permisos->canViewSalesLocation(4, 10));
@@ -215,6 +229,43 @@ final class AutorizacionLocalVentaTest extends CIUnitTestCase
             }
         } finally {
             Factories::reset('models');
+        }
+    }
+
+    public function testSqlCompiladoEnEntregaModelPorAlcance(): void
+    {
+        foreach ([
+            ['locales' => [5], 'contiene' => '`ventas`.`idlocal` IN (5)', 'noContiene' => '1 = 0'],
+            ['locales' => [], 'contiene' => '1 = 0', 'noContiene' => 'idlocal` IN'],
+            ['locales' => null, 'contiene' => null, 'noContiene' => 'idlocal` IN'],
+        ] as $caso) {
+            [$db, $builders] = $this->mockMySQLiParaConsultas();
+            $entregaBuilder = $db->table('entregas');
+            $model = new class($db, $entregaBuilder) extends EntregaModel {
+                public function __construct(MySQLiConnection $db, private MySQLiBuilder $fakeBuilder)
+                {
+                    $this->db = $db;
+                }
+
+                public function builder(?string $table = null)
+                {
+                    return $this->fakeBuilder;
+                }
+
+                public function findAll(?int $limit = 0, int $offset = 0)
+                {
+                    return [];
+                }
+            };
+
+            $model->obtenerEntregasFiltradas(null, null, null, $caso['locales']);
+            $sql = $entregaBuilder->getCompiledSelect(false);
+            if ($caso['contiene'] !== null) {
+                $this->assertStringContainsString($caso['contiene'], $sql);
+            } else {
+                $this->assertStringNotContainsString('1 = 0', $sql);
+            }
+            $this->assertStringNotContainsString($caso['noContiene'], $sql);
         }
     }
 
