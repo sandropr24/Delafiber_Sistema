@@ -107,14 +107,11 @@ final class StockSerieService
                     $seriesPorDetalle[$indice][$idFisico] = $ids;
                 }
                 if ($producto['tipo'] === 'COMBO') {
-                    $costounitario = !empty($fisico['controlastock'])
-                        ? ($costosKardex[$idFisico] ?? 0)
-                        : ($fisico['preciocosto'] ?? 0);
                     $componentesPorDetalle[$indice][] = [
                         'idproducto' => $idFisico,
                         'cantidad' => $cantidadFisica,
                         'precioventa' => number_format((float) ($fisico['precioventa'] ?? 0), 2, '.', ''),
-                        'costounitario' => number_format((float) $costounitario, 4, '.', ''),
+                        'costounitario' => '0.0000',
                     ];
                 }
             }
@@ -154,6 +151,19 @@ final class StockSerieService
             }
             $reservas[] = ['idkardex' => $kardex['idkardex'], 'cantidad' => $cantidad];
         }
+
+        foreach ($componentesPorDetalle as $indice => &$componentesDetalle) {
+            foreach ($componentesDetalle as &$componente) {
+                $idFisico = (int) $componente['idproducto'];
+                $fisico = $articulos[$idFisico];
+                $costounitario = !empty($fisico['controlastock'])
+                    ? ($costosKardex[$idFisico] ?? 0)
+                    : ($fisico['preciocosto'] ?? 0);
+                $componente['costounitario'] = number_format((float) $costounitario, 4, '.', '');
+            }
+            unset($componente);
+        }
+        unset($componentesDetalle);
 
         return [
             'series' => $seriesPorDetalle,

@@ -62,6 +62,7 @@ final class VentaCostoRegistroTest extends CIUnitTestCase
         $estado = (object) [
             'detalles' => [], 'inserciones' => [], 'kardex' => [],
             'commit' => 0, 'rollback' => 0, 'pagos' => [], 'storage' => $storage,
+            'ultimoId' => 41, 'ultimaTabla' => null,
         ];
         $resultado = function (array $filas): ResultInterface {
             $r = $this->createMock(ResultInterface::class);
@@ -78,7 +79,12 @@ final class VentaCostoRegistroTest extends CIUnitTestCase
         $db->expects($this->never())->method('connect');
         $db->method('transBegin')->willReturn(true);
         $db->method('transStatus')->willReturn(true);
-        $db->method('insertID')->willReturn(42);
+        $db->method('insertID')->willReturnCallback(function () use ($estado) {
+            if ($estado->ultimaTabla === 'detventa') {
+                return count($estado->detalles);
+            }
+            return ++$estado->ultimoId;
+        });
         $db->method('transCommit')->willReturnCallback(function () use ($estado) { $estado->commit++; return true; });
         $db->method('transRollback')->willReturnCallback(function () use ($estado) { $estado->rollback++; return true; });
         $db->method('query')->willReturnCallback(function ($sql, $parametros = []) use ($resultado, $articulos, $costos, $local, $estado, $escenario) {
@@ -120,10 +126,19 @@ final class VentaCostoRegistroTest extends CIUnitTestCase
         });
         $electronico = in_array($escenario, ['electronico', 'fallo_pago'], true);
         $db->method('table')->willReturnCallback(function ($tabla) use ($resultado, $estado, $escenario, $electronico) {
+            $datosPendientes = [];
             $builder = $this->getMockBuilder(BaseBuilder::class)->disableOriginalConstructor()->onlyMethods([
-                'select', 'selectSum', 'join', 'where', 'get', 'countAllResults', 'insert', 'update', 'delete',
+                'select', 'selectSum', 'join', 'where', 'get', 'countAllResults', 'set', 'insert', 'update', 'delete',
             ])->getMock();
             foreach (['select', 'selectSum', 'join', 'where'] as $metodo) $builder->method($metodo)->willReturnSelf();
+            $builder->method('set')->willReturnCallback(function ($key, $value = '', ?bool $escape = null) use (&$datosPendientes, $builder) {
+                if (is_array($key)) {
+                    $datosPendientes = array_merge($datosPendientes, $key);
+                } else {
+                    $datosPendientes[$key] = $value;
+                }
+                return $builder;
+            });
             $builder->expects($this->never())->method('delete');
             $builder->method('countAllResults')->willReturn(1);
             $builder->method('get')->willReturnCallback(function () use ($tabla, $resultado, $escenario, $electronico) {
@@ -139,9 +154,23 @@ final class VentaCostoRegistroTest extends CIUnitTestCase
                 };
                 return $resultado($filas);
             });
-            $builder->method('insert')->willReturnCallback(function ($fila) use ($tabla, $estado) {
+            $builder->method('insert')->willReturnCallback(function ($fila = null) use ($tabla, $estado, $escenario, &$datosPendientes) {
+                $payload = $fila ?? $datosPendientes;
+                $datosPendientes = [];
+                $estado->ultimaTabla = $tabla;
+                if ($tabla === 'detventa') {
+                    $estado->detalles[] = $payload;
+                    return true;
+                }
+                if ($tabla === 'pagoventa') {
+                    $estado->pagos[] = $payload;
+                    if (!empty($payload['voucher'])) {
+                        $this->archivosPropios[] = $estado->storage->ruta($payload['voucher']);
+                    }
+                    return $escenario !== 'fallo_pago';
+                }
                 $this->assertContains($tabla, ['ventas', 'venta_combo_componentes', 'reservas_stock']);
-                $estado->inserciones[$tabla][] = $fila;
+                $estado->inserciones[$tabla][] = $payload;
                 return true;
             });
             $builder->method('update')->willReturnCallback(function () use ($tabla) {
@@ -158,18 +187,9 @@ final class VentaCostoRegistroTest extends CIUnitTestCase
             return count($estado->detalles);
         });
         Factories::injectMock('models', DetVentaModel::class, $detalleModel);
-        foreach ([PagoVentaModel::class, EntregaModel::class] as $clase) {
-            $modelo = $this->getMockBuilder($clase)->disableOriginalConstructor()->onlyMethods(['insert'])->getMock();
-            $modelo->method('insert')->willReturnCallback(function ($fila) use ($clase, $estado, $escenario, $storage) {
-                if ($clase === PagoVentaModel::class) {
-                    $estado->pagos[] = $fila;
-                    if ($fila['voucher']) $this->archivosPropios[] = $storage->ruta($fila['voucher']);
-                    if ($escenario === 'fallo_pago') return false;
-                }
-                return 1;
-            });
-            Factories::injectMock('models', $clase, $modelo);
-        }
+        $entregaModel = $this->getMockBuilder(EntregaModel::class)->disableOriginalConstructor()->onlyMethods(['insert'])->getMock();
+        $entregaModel->method('insert')->willReturn(1);
+        Factories::injectMock('models', EntregaModel::class, $entregaModel);
         $archivosVoucher = [];
         if ($electronico) {
             $ruta = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'venta-voucher-' . bin2hex(random_bytes(8)) . '.png';
@@ -291,5 +311,61 @@ final class VentaCostoRegistroTest extends CIUnitTestCase
         $this->assertFalse($ok);
         $this->assertSame([], $estado->inserciones);
         $this->assertSame([], $estado->kardex);
+    }
+
+    public function testComponentesComboConStockRecibenCostoDeKardex(): void
+    {
+        $resultado = function (array $filas): ResultInterface {
+            $r = $this->createMock(ResultInterface::class);
+            $r->method('getRowArray')->willReturn($filas[0] ?? null);
+            $r->method('getResultArray')->willReturn($filas);
+            $r->method('getRow')->willReturnCallback(fn($campo = 0) => is_string($campo) ? ($filas[0][$campo] ?? null) : ($filas[0] ?? null));
+            return $r;
+        };
+        $db = $this->getMockBuilder(Connection::class)->disableOriginalConstructor()->onlyMethods([
+            'query', 'table', 'connect',
+        ])->getMock();
+        $db->expects($this->never())->method('connect');
+        $db->method('query')->willReturnCallback(function ($sql, $parametros = []) use ($resultado) {
+            if (str_contains($sql, 'FROM kardex')) {
+                $id = (int) $parametros[0];
+                $costos = [1 => '10.1234', 2 => '2.9700'];
+                return $resultado([['idkardex' => $id + 10, 'stockactual' => '100.00', 'costopromedio' => $costos[$id]]]);
+            }
+            throw new LogicException('Consulta no prevista: ' . $sql);
+        });
+        $db->method('table')->willReturnCallback(function ($tabla) use ($resultado) {
+            $builder = $this->getMockBuilder(BaseBuilder::class)->disableOriginalConstructor()->onlyMethods([
+                'selectSum', 'where', 'get',
+            ])->getMock();
+            $builder->method('selectSum')->willReturnSelf();
+            $builder->method('where')->willReturnSelf();
+            $builder->method('get')->willReturn($resultado([['total' => 0]]));
+            return $builder;
+        });
+
+        $articulos = [
+            1 => ['idproducto' => 1, 'nombre' => 'Cámara', 'tipo' => 'PRODUCTO', 'controlastock' => 1, 'controlaserie' => 0, 'preciocosto' => '0.00', 'precioventa' => '50.00', 'estado' => 1, 'unidad' => 'UND'],
+            2 => ['idproducto' => 2, 'nombre' => 'Cable', 'tipo' => 'PRODUCTO', 'controlastock' => 1, 'controlaserie' => 0, 'preciocosto' => '0.00', 'precioventa' => '5.00', 'estado' => 1, 'unidad' => 'M'],
+            3 => ['idproducto' => 3, 'nombre' => 'Instalación', 'tipo' => 'SERVICIO', 'controlastock' => 0, 'controlaserie' => 0, 'preciocosto' => '15.00', 'precioventa' => '40.00', 'estado' => 1, 'unidad' => 'UND'],
+            4 => ['idproducto' => 4, 'nombre' => 'Kit', 'tipo' => 'COMBO', 'controlastock' => 0, 'controlaserie' => 0, 'preciocosto' => '0.00', 'precioventa' => '300.00', 'estado' => 1, 'unidad' => 'UND'],
+        ];
+        $configuracion = [
+            'componentes' => [
+                4 => [
+                    ['idproducto' => 1, 'cantidad' => '2.00'],
+                    ['idproducto' => 2, 'cantidad' => '1.25'],
+                    ['idproducto' => 3, 'cantidad' => '1.00'],
+                ],
+            ],
+        ];
+        $detalles = [['idproducto' => 4, 'cantidad' => '2', 'precioventa' => '300.00']];
+
+        $servicio = new \App\Services\Ventas\StockSerieService($db);
+        $preparacion = $servicio->preparar($detalles, $articulos, $configuracion, 2);
+
+        $componentes = $preparacion['componentes'][0];
+        $this->assertSame(['10.1234', '2.9700', '15.0000'], array_column($componentes, 'costounitario'));
+        $this->assertSame(['38.96'], $preparacion['costos']);
     }
 }
