@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Libraries\ArqueoCaja;
 use App\Libraries\CobroVenta;
 use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -90,13 +91,27 @@ class CajaService
             if (!$this->db->table('tipospago')->where('tipopago', 'Efectivo')->where('estado', 1)->countAllResults()) {
                 throw new InvalidArgumentException('Primero completa los medios de pago desde Configuración de caja.');
             }
-            if (!$this->db->table('aperturacaja')->insert([
-                'idcaja' => $caja,
-                'idusuario' => $usuario,
-                'fechaapertura' => date('Y-m-d H:i:s'),
-                'montoinicial' => number_format($centimos / 100, 2, '.', ''),
-                'estado' => 'ABIERTA',
-            ])) throw new RuntimeException('No se pudo registrar la apertura.');
+            try {
+                if (!$this->db->table('aperturacaja')->insert([
+                    'idcaja' => $caja,
+                    'idusuario' => $usuario,
+                    'fechaapertura' => date('Y-m-d H:i:s'),
+                    'montoinicial' => number_format($centimos / 100, 2, '.', ''),
+                    'estado' => 'ABIERTA',
+                ])) throw new RuntimeException('No se pudo registrar la apertura.');
+            } catch (DatabaseException $e) {
+                $mensaje = $e->getMessage();
+                if (
+                    $e->getCode() === 1062
+                    || str_contains($mensaje, 'ux_aperturacaja_caja_abierta')
+                    || str_contains($mensaje, 'ux_aperturacaja_usuario_abierto')
+                    || str_contains($mensaje, 'Duplicate entry')
+                    || str_contains($mensaje, 'UNIQUE constraint failed')
+                ) {
+                    throw new InvalidArgumentException('Tu usuario o esta caja ya tiene una apertura vigente. Ciérrala antes de abrir otra.', 0, $e);
+                }
+                throw $e;
+            }
             return (int) $this->db->insertID();
         });
     }
